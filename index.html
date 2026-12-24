@@ -120,6 +120,20 @@ for(let k=0;k<2600;k++){
   const a=rnd()*Math.PI*2, rr=Math.sqrt(rnd())*0.34;
   push(Math.cos(a)*rr,-0.015+rnd()*0.02,Math.sin(a)*rr*0.55,0.35,0.75,1.0,1.5+rnd()*3,4,rnd()*6.28);
 }
+// Gold dust along the ten edges and triangular facets of the topper.
+function tip(i){
+  const a=i*Math.PI/5,r=i%2?.395:1;
+  return [Math.sin(a)*r,Math.cos(a)*r];
+}
+for(let i=0;i<10;i++){
+  const a=tip(i),b=tip(i+1);
+  for(let j=0;j<65;j++){
+    const rim=j<23,u=rim?j/23:rnd(),r=rim?1:Math.sqrt(rnd());
+    const x=(a[0]*(1-u)+b[0]*u)*r,y=(a[1]*(1-u)+b[1]*u)*r;
+    push(x,y,rnd(),1,rim?.73:.46+rnd()*.28,rim?.25:.09, rim?4.1:2.4+1.8*rnd(),6,rnd()*6.283);
+  }
+}
+for(let j=0;j<190;j++)push(0,0,rnd(),1,.67,.2,2+3*rnd(),7,j*2.39996);
 // Four independent fireworks. Each spark has a short fading trail.
 const BURST=480, burstStart=V.length/9;
 let slot=0, tap=null;
@@ -145,7 +159,7 @@ void main(){
     float reveal=smooth1((p.y*0.95-(1.0-h)*1.05)/0.22+0.5);
     // light sweeps upward: lower part lit first
     float lit=smooth1((h*1.15-p.y)/0.18);
-    alpha=0.25+0.75*lit;
+    alpha=0.38+0.62*lit;
     vCol=col*(0.28+0.82*lit)*(0.92+0.08*sin(t*2.0+phase*7.0));
   }else if(kind<1.5){      // ornaments & lights
     float lit=smooth1((h*1.15-p.y)/0.15);
@@ -154,21 +168,13 @@ void main(){
     sz=size*(0.8+0.5*tw*lit);
   }else if(kind<2.5){      // spiral
     float u=phase;
-    float head=h;
+    float head=0.038+0.962*h;
     float vis=step(u,head);
-    float glow=exp(-26.0*max(head-u,0.0));
+    float glow=exp(-15.0*max(head-u,0.0));
     alpha=vis*(0.35+0.65*glow)*(1.0-smoothstep(0.974,0.993,u));
     vCol=col*(0.55+1.7*glow);
     sz=size*(1.0+1.3*glow);
-    if(u>0.99975){
-      mode=6.0;
-      p=vec3(0.0,0.97,0.0);
-      float pulse=(intro-7.12)/0.39;
-      float pop=exp(-pulse*pulse);
-      sz=45.0+8.0*pop+1.0*sin(3.0*t);
-      vCol=vec3(1.0);
-      alpha=smooth1((intro-6.84)*3.8);
-    }
+
   }else if(kind<3.5){      // snow, screen space
     float sp=0.03+pos.z*0.10;
     float yy=fract(pos.y*0.5+0.5 - t*sp*0.5);
@@ -180,6 +186,10 @@ void main(){
   }else if(kind<4.5){      // ground
     alpha=on*(0.35+0.65*fract(phase*7.31));
     vCol=col*on*(0.7+0.5*sin(t*4.0+phase*20.0));
+  }else if(kind>5.5){
+    // Keep the star facing the viewer while its anchor follows the tree tip.
+    p=vec3(0.0,0.97,0.0);
+    vCol=col*1.52;
   }else{                   // burst
     float age=t-pos.z;
     float lag=kind-5.0;
@@ -205,13 +215,31 @@ void main(){
   float depth=1.0/(1.0+z*0.19);
   float sx=x*zoom*depth*min(1.0,aspect/0.58)/aspect;
   float sy=(yy-cy)*zoom*depth;
+  if(kind>5.5){
+    float arrival=smoothstep(5.70,6.05,t);
+    float flash=arrival*(1.0-smoothstep(6.05,6.5,t));
+    float scatter=1.0-smoothstep(4.47+pos.z*.48,5.68+pos.z*.28,t);
+    float angle=phase+scatter*3.7;
+    vec2 dir=vec2(cos(angle),sin(angle));
+    vec2 q=pos.xy*.031*(1.0+.17*flash)+dir*scatter*(.042+.16*pos.z);
+    float twinkle=.73+.27*sin(phase*13.0+t*(2.0+pos.z*3.0));
+    alpha=smoothstep(4.38,4.96,t)*twinkle*(1.13+.60*flash);
+    if(kind>6.5){
+      float age=sat((t-5.86)/1.05);
+      q=vec2(cos(phase),sin(phase))*(.018+(.04+.14*pos.z)*(1.0-(1.0-age)*(1.0-age)));
+      q.y-=.04*age*age;
+      alpha=smoothstep(5.86,5.97,t)*(1.0-smoothstep(.15,1.0,age));
+    }
+    sx+=q.x*zoom*depth/aspect;
+    sy+=q.y*zoom*depth;
+  }
   gl_Position=vec4(sx,sy,z*0.5,1.0);
   float scale=zoom*depth;
   float diameter=sz*scale*1.6;
   if(kind<0.5) diameter=clamp(sz*sqrt(scale)*1.17,2.3,6.5);
   else if(kind<1.5) diameter=min(20.0,sz*sqrt(scale)*1.32);
-  else if(mode>5.5) diameter=sz*sqrt(scale/1.55)*2.0;
-  else if(mode<2.5) {diameter=min(9.0,diameter*0.79);alpha*=0.77;}
+  else if(mode>5.5) diameter=sz*sqrt(scale/1.55)*1.16;
+  else if(mode<2.5) {diameter=min(9.0,diameter*0.79);alpha*=0.77+0.85*(1.0-on);}
   else if(kind>3.5) diameter*=0.68;
   gl_PointSize=max(1.5,pixelScale*diameter);
   vA=alpha;
@@ -230,20 +258,7 @@ void main(){
   }else if(mode<2.5){
     a=0.8*(1.0-smoothstep(0.06,0.27,r2))+0.12*exp(-4.0*r2);
   }else if(mode>5.5){
-    vec2 q=d*2.0;
-    float r=length(q);
-    if(r>=1.0) discard;
-    float theta=atan(q.x,-q.y+0.00001);
-    float sector=mod(theta+0.628319,1.256637)-0.628319;
-    float angle=abs(sector);
-    vec2 v=vec2(sin(angle),cos(angle))*r;
-    float edge=0.87-v.y-2.06*v.x;
-    float fill=smoothstep(-0.028,0.028,edge);
-    vec3 facet=mix(vec3(1.0,0.58,0.12),vec3(1.0,0.92,0.52),smoothstep(-0.02,0.02,sector));
-    facet=mix(facet,vec3(1.0,0.98,0.83),0.82*exp(-r*5.0));
-    vec3 halo=vec3(1.0,0.62,0.16)*0.22*exp(-5.2*r2)*(1.0-smoothstep(0.7,1.0,r));
-    gl_FragColor=vec4((facet*fill+halo)*vA,1.0);
-    return;
+    a=0.88*(1.0-smoothstep(0.09,0.44,r2))+0.12*exp(-4.0*r2);
   }else{
     a=0.82*(1.0-smoothstep(0.06,0.38,r2))+0.14*exp(-4.0*r2);
   }
@@ -301,21 +316,26 @@ function frame(now){
   tune(now);
   const t=(now-start)/1000, intro=t*1.2;
   if(!dragging){rot+=rotV;rotV+=(0.0016-rotV)*0.01;}
-  const zoom=1.61+0.22*(1-smooth(intro/3.7))+0.13*(1-smooth(intro/8.5));
-  const cy=0.38+0.12*smooth((intro-1.5)/6.5);
+  // Rise in a sweeping arc, hold the star, then pull back to the full tree.
+  const lift=smooth(t/5.8), pull=smooth((t-5.94)/1.56);
+  const rush=smooth((t-3.45)/2.32);
+  const zoom=1.61+(1-pull)*(1.54+1.12*(1-smooth(t/2.1))+1.65*rush);
+  const cy=(.125+.805*lift)*(1-pull)+.50*pull;
+  const orbit=-1.14+4.99*smooth(t/5.85)+.45*pull;
+  const tilt=-.29*(1-lift)+.09*Math.sin(lift*Math.PI);
   // background gradient via clear color pulse
   const on=smooth((intro-6.85)*2);
   gl.clearColor(0.012+0.02*on,0.035+0.05*on,0.09+0.10*on,1);
   gl.clear(gl.COLOR_BUFFER_BIT);
   gl.uniform1f(U.t,t);
   gl.uniform1f(U.aspect,W/H);
-  gl.uniform1f(U.rot,rot);
+  gl.uniform1f(U.rot,rot+orbit);
   gl.uniform1f(U.zoom,zoom*userZoom*(H> W?1.0:0.62));
-  gl.uniform1f(U.pitch,pitch);
+  gl.uniform1f(U.pitch,pitch+tilt);
   gl.uniform1f(U.cy,cy);
   gl.drawArrays(gl.POINTS,0,data.length/9);
-  title.style.opacity=smooth(intro-8);
-  bless.style.opacity=smooth(intro-9.5);
+  title.style.opacity=smooth((t-7.12)/.88);
+  bless.style.opacity=smooth((t-8.1)/.92);
 }
 canvas.addEventListener('pointerdown',e=>{tap=pointers.size?null:[e.clientX,e.clientY,performance.now()];pointers.set(e.pointerId,[e.clientX,e.clientY]);dragging=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId);
   if(pointers.size===2){const a=[...pointers.values()];pinchD=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]);}});
