@@ -18,24 +18,23 @@
   #ok{background:#e8436b;color:#fff}#no{background:#eee;color:#999}
   .shake{animation:shake .4s}
   @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
-  #title{position:fixed;top:3%;left:0;right:0;text-align:center;color:#eaf6ff;font-family:Georgia,"Times New Roman",serif;font-style:italic;font-size:clamp(30px,9vw,54px);letter-spacing:2px;text-shadow:0 0 24px rgba(120,200,255,.9);opacity:0;z-index:3;pointer-events:none}
-  #bless{position:fixed;bottom:4.5%;background:linear-gradient(transparent,rgba(4,16,31,.8) 38%,rgba(4,16,31,.9));padding-top:14px;left:0;right:0;text-align:center;color:#eaf6ff;font-size:clamp(14px,4.1vw,20px);line-height:1.5;letter-spacing:3px;text-shadow:0 0 16px rgba(120,200,255,.8);opacity:0;z-index:3;pointer-events:none}
-  #hint{position:fixed;bottom:1.2%;left:0;right:0;text-align:center;color:rgba(220,240,255,.55);font-size:12px;z-index:3;display:none;pointer-events:none}
+  #title{position:fixed;top:9%;left:0;right:0;text-align:center;color:#eaf6ff;font-family:Georgia,"Times New Roman",serif;font-style:italic;font-size:clamp(30px,9vw,54px);letter-spacing:2px;text-shadow:0 0 24px rgba(120,200,255,.9);opacity:0;z-index:3;pointer-events:none}
+  #bless{position:fixed;bottom:9%;left:0;right:0;text-align:center;color:#eaf6ff;font-size:clamp(16px,4.6vw,22px);line-height:1.9;letter-spacing:3px;text-shadow:0 0 16px rgba(120,200,255,.8);opacity:0;z-index:3;pointer-events:none}
+  #hint{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;color:rgba(220,240,255,.55);font-size:12px;z-index:3;display:none;pointer-events:none}
 </style>
 </head>
 <body>
 <canvas id="gl"></canvas>
 <div id="title">Merry Christmas</div>
 <div id="bless">愿你有雪可赏，有人可念<br>岁岁欢喜 · 年年平安</div>
-<div id="hint">滑动旋转 · 双指缩放 · 轻点放烟花</div>
+<div id="hint">滑动旋转 · 双指缩放 · 点击星光</div>
 <div id="card"><div class="box" id="box">
   <div class="icon">🎅</div>
   <h1>是否打开这份圣诞礼物？</h1>
   <p id="sub">一份专属的节日惊喜正在等待你</p>
   <div class="btns"><button id="ok">确定</button><button id="no">取消</button></div>
 </div></div>
-<audio id="music" preload="auto" loop></audio>
-<script defer src="christmas-star.js"></script>
+<audio id="music" src="audio.m4a" preload="auto" loop></audio>
 <script>
 "use strict";
 // seeded RNG so the tree is the same every visit
@@ -55,7 +54,7 @@ const LAYERS=26;
 for(let i=0;i<LAYERS;i++){
   const f=i/(LAYERS-1);                 // 0 bottom, 1 top
   const y=0.04+f*0.86;
-  const rad=0.29*Math.pow(1-f,1.07)+0.019;
+  const rad=0.46*(1-f)+0.03;
   const twigs=Math.round(26*(1-f)+8);
   for(let k=0;k<twigs;k++){
     const a=(k/twigs)*Math.PI*2+rnd()*0.35;
@@ -104,41 +103,69 @@ const SPIRAL=5200;
 for(let k=0;k<SPIRAL;k++){
   const u=k/SPIRAL;
   const a=u*Math.PI*2*5.2-0.4;
-  const rad=(0.316*Math.pow(1-u,1.07)+0.014)*smooth((1-u)/0.035);
-  const y=0.02+u*0.92+0.03*smooth((u-0.965)/0.03);
+  const rad=0.50*(1-u)+0.02;
+  const y=0.02+u*0.92;
   const front=0.5+0.5*Math.sin(a);
   push(Math.cos(a)*rad,y,Math.sin(a)*rad,0.75,0.92,1.0,2.2+2.6*front,2,u);
   if(k%4===0) push(Math.cos(a)*rad+(rnd()-0.5)*0.03,y+(rnd()-0.5)*0.04,Math.sin(a)*rad+(rnd()-0.5)*0.03,1,1,1,2.5+rnd()*3,2,u);
 }
 // snow: screen-space, phase packs speed; x/y in clip-ish coords handled in shader
-const SNOW=1500;
-for(let k=0;k<SNOW;k++){
-  push(rnd()*2-1,rnd()*2-1,rnd(),1,1,1,1.2+rnd()*3.2,3,rnd()*6.28);
-}
+// snow in three depth layers: far small/slow/faint, near large/fast/soft
+[[700,0.15,1.1],[500,0.5,2.2],[300,0.95,4.2]].forEach(([count,depth,sz])=>{
+  for(let k=0;k<count;k++){
+    push(rnd()*2-1,rnd()*2-1,depth+(rnd()-0.5)*0.12,1,1,1,sz*(0.7+rnd()*0.7),3,rnd()*6.28);
+  }
+});
 // ground glow
 for(let k=0;k<2600;k++){
-  const a=rnd()*Math.PI*2, rr=Math.sqrt(rnd())*0.34;
+  const a=rnd()*Math.PI*2, rr=Math.sqrt(rnd())*0.52;
   push(Math.cos(a)*rr,-0.015+rnd()*0.02,Math.sin(a)*rr*0.55,0.35,0.75,1.0,1.5+rnd()*3,4,rnd()*6.28);
 }
-// Raised front and back facets with a narrow rim.
-function tip(i){
-  const a=i*Math.PI/5,r=i%2?.395:1;
-  return [Math.sin(a)*r,Math.cos(a)*r];
-}
-for(let i=0;i<10;i++){
-  const a=tip(i),b=tip(i+1);
-  for(const side of [-1,1])for(let j=0;j<36;j++){
-    const rim=j<14,u=rim?j/14:rnd(),r=rim?1:Math.sqrt(rnd());
-    const x=(a[0]*(1-u)+b[0]*u)*r,y=(a[1]*(1-u)+b[1]*u)*r;
-    const z=side*(.065+.32*(1-r));
-    push(x,y,z,1,rim?.75:.43+.2*(i%2),rim?.25:.08,rim?3.3:2.3+rnd(),6,rnd()*6.283);
+// 3D Christmas star: extruded five-point star, raised centre, front+back faces
+(function(){
+  const R1=0.085,R2=0.036,DEPTH=0.028;
+  const pts=[];
+  for(let i=0;i<10;i++){
+    const a=Math.PI/2+i*Math.PI/5;
+    const r=i%2?R2:R1;
+    pts.push([Math.cos(a)*r,Math.sin(a)*r]);
   }
-}
-for(let j=0;j<190;j++)push(0,0,rnd(),1,.67,.2,2+3*rnd(),7,j*2.39996);
-// Four independent fireworks. Each spark has a short fading trail.
-const BURST=480, burstStart=V.length/9;
-let slot=0, tap=null;
-for(let k=0;k<BURST*4;k++) push(0,0,-10,1,1,1,3,5,0);
+  function inStar(x,y){
+    let inside=false;
+    for(let i=0,j=9;i<10;j=i++){
+      const xi=pts[i][0],yi=pts[i][1],xj=pts[j][0],yj=pts[j][1];
+      if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))inside=!inside;
+    }
+    return inside;
+  }
+  let placed=0,guard=0;
+  while(placed<2600&&guard++<60000){
+    const x=(rnd()*2-1)*R1,y=(rnd()*2-1)*R1;
+    if(!inStar(x,y))continue;
+    const d=Math.hypot(x,y)/R1;
+    const zc=DEPTH*(1-d);            // domed centre
+    const face=rnd()<0.72?1:-1;
+    const warm=0.85+0.15*rnd();
+    push(x,y,face*zc*(0.55+0.45*rnd()),1.0*warm,0.88*warm,0.55*warm,2.0+rnd()*2.2,6,rnd()*6.28);
+    placed++;
+  }
+  // rim sparkle
+  for(let i=0;i<10;i++){
+    const a=pts[i],b=pts[(i+1)%10];
+    for(let k=0;k<26;k++){
+      const u=k/26;
+      push(a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,(rnd()-0.5)*DEPTH*1.4,1,0.95,0.75,2.6+rnd()*2,6,rnd()*6.28);
+    }
+  }
+  // halo
+  for(let k=0;k<500;k++){
+    const a=rnd()*Math.PI*2,r=R1*(1.05+rnd()*1.5);
+    push(Math.cos(a)*r,Math.sin(a)*r,(rnd()-0.5)*0.03,0.75,0.88,1.0,1.6+rnd()*2.6,6,rnd()*6.28);
+  }
+})();
+// click bursts: ring buffer of 600 points, repositioned on tap via attribute update
+const BURST=600, burstStart=V.length/9;
+for(let k=0;k<BURST;k++) push(0,-10,0,1,0.9,0.6,3,5,0);
 
 // ---- WebGL ----
 const canvas=document.getElementById('gl');
@@ -146,22 +173,20 @@ const gl=canvas.getContext('webgl',{antialias:false,alpha:false});
 const VS=`
 attribute vec3 pos; attribute vec3 col; attribute float size; attribute float kind; attribute float phase;
 uniform float t; uniform float aspect; uniform float rot; uniform float zoom; uniform float cy;
-uniform float pitch; uniform float pixelScale;
-varying vec3 vCol; varying float vA; varying mediump float mode;
+uniform float burstT; uniform vec2 burstC; uniform float pitch;
+varying vec3 vCol; varying float vA;
 float sat(float x){return clamp(x,0.,1.);}
 float smooth1(float x){x=sat(x);return x*x*(3.-2.*x);}
 void main(){
-  mode=kind;
-  float intro=t*1.2;
-  float h=sat(intro/7.0);
-  float on=smooth1((intro-6.85)*2.0);
+  float h=sat(t/7.0);
+  float on=smooth1((t-6.85)*2.0);
   vec3 p=pos; float alpha=1.0; float sz=size;
   if(kind<0.5){            // tree
     float reveal=smooth1((p.y*0.95-(1.0-h)*1.05)/0.22+0.5);
     // light sweeps upward: lower part lit first
     float lit=smooth1((h*1.15-p.y)/0.18);
-    alpha=0.38+0.62*lit;
-    vCol=col*(0.28+0.82*lit)*(0.92+0.08*sin(t*2.0+phase*7.0));
+    alpha=0.25+0.75*lit;
+    vCol=col*(0.35+1.15*lit)*(0.92+0.08*sin(t*2.0+phase*7.0));
   }else if(kind<1.5){      // ornaments & lights
     float lit=smooth1((h*1.15-p.y)/0.15);
     float tw=0.63+0.37*sin(t*3.0+phase*8.0);
@@ -169,45 +194,53 @@ void main(){
     sz=size*(0.8+0.5*tw*lit);
   }else if(kind<2.5){      // spiral
     float u=phase;
-    float head=0.038+0.962*h;
+    float head=h;
     float vis=step(u,head);
-    float glow=exp(-15.0*max(head-u,0.0));
-    alpha=vis*(0.35+0.65*glow)*(1.0-smoothstep(0.974,0.993,u));
+    float glow=exp(-26.0*max(head-u,0.0));
+    alpha=vis*(0.35+0.65*glow);
     vCol=col*(0.55+1.7*glow);
     sz=size*(1.0+1.3*glow);
-
+    if(u>0.995){ // star head handled by size pulse
+      float pop=exp(-pow((t-7.12)/0.39,2.0));
+      sz=size*(2.0+7.0*pop+2.0*on*(1.0+0.12*sin(4.0*t)));
+      vCol=vec3(1.0,0.97,0.9)*(1.2+1.6*pop);
+      alpha=vis;
+    }
   }else if(kind<3.5){      // snow, screen space
-    float sp=0.03+pos.z*0.10;
-    float yy=fract(pos.y*0.5+0.5 - t*sp*0.5);
-    float xx=pos.x + 0.03*sin(t*0.6+phase) + (cy-0.5)*0.12*(0.3+pos.z);
+    float sp=0.012+pos.z*pos.z*0.16;
+    float yy=fract(pos.y*0.5+0.5 - t*sp);
+    float xx=pos.x + (0.008+pos.z*0.045)*sin(t*(0.5+pos.z)+phase) + (cy-0.5)*0.16*pos.z;
     gl_Position=vec4(xx, yy*2.0-1.0, 0.0, 1.0);
-    gl_PointSize=pixelScale*size*(0.7+pos.z)*(1.0+zoom*0.15);
-    vCol=vec3(0.92,0.96,1.0); vA=0.25+0.6*pos.z;
+    gl_PointSize=size*(1.0+zoom*0.12);
+    vCol=vec3(0.92,0.96,1.0); vA=0.16+0.62*pos.z;
     return;
   }else if(kind<4.5){      // ground
     alpha=on*(0.35+0.65*fract(phase*7.31));
     vCol=col*on*(0.7+0.5*sin(t*4.0+phase*20.0));
-  }else if(kind>5.5){
-    // Orient the star toward the opening shot, then rotate with the tree.
-    p=vec3(0.0,0.962,0.0);
-    if(kind<6.5){
-      float a=-4.77;
-      p+=0.023*vec3(pos.x*cos(a)-pos.z*sin(a),pos.y,pos.x*sin(a)+pos.z*cos(a));
-    }
-    vCol=col*1.52;
+  }else if(kind<6.5){      // 3D star on tree top
+    float pop=exp(-pow((t-7.12)/0.39,2.0));
+    float lit=smooth1((h-0.92)/0.08);
+    float spin=rot+t*0.35*lit;
+    float ca2=cos(spin),sa2=sin(spin);
+    float lx=p.x*(1.0+0.9*pop),ly=p.y*(1.0+0.9*pop);
+    float x=lx*ca2-p.z*sa2;
+    float z=lx*sa2+p.z*ca2;
+    float depth=1.0/(1.0+z*0.55);
+    gl_Position=vec4(x*zoom*depth/aspect,(0.99+ly-cy)*zoom*depth,z*0.5,1.0);
+    gl_PointSize=size*zoom*depth*1.7*(1.0+0.8*pop);
+    float facing=0.55+0.45*abs(ca2);
+    vCol=col*(0.25+1.6*lit*facing)*(1.0+1.8*pop)*(0.92+0.08*sin(t*3.0+phase*9.0));
+    vA=0.15+0.85*lit;
+    return;
   }else{                   // burst
-    float age=t-pos.z;
-    float lag=kind-5.0;
-    float a=max(0.0,age-lag);
-    float life=1.0-smoothstep(0.48,1.45,age);
-    float speed=0.20+0.28*fract(phase*12.73);
-    vec2 offset=vec2(cos(phase),sin(phase))*speed*(1.0-exp(-2.5*a));
-    offset.y-=0.18*a*a;
-    offset.x*=1.0/aspect;
-    gl_Position=vec4(pos.xy+offset,0.0,1.0);
-    gl_PointSize=pixelScale*size*(0.55+life);
-    vCol=col*(1.0+0.3*sin(phase*7.0+a*23.0));
-    vA=life*step(lag,age)*exp(-lag*23.0);
+    float age=t-burstT;
+    float life=sat(1.0-age/1.1);
+    vec2 dir=vec2(cos(phase),sin(phase));
+    vec2 c=burstC+dir*age*(0.25+0.35*fract(phase*3.7));
+    c.y-=age*age*0.12;
+    gl_Position=vec4(c.x/max(aspect,0.6),c.y,0.0,1.0);
+    gl_PointSize=size*(0.5+life);
+    vCol=col; vA=life*step(0.0,age);
     return;
   }
   float ca=cos(rot),sa=sin(rot);
@@ -217,58 +250,20 @@ void main(){
   float y0=p.y-0.48;
   float yy=y0*cp-z0*sp+0.48;
   float z=y0*sp+z0*cp;
-  float depth=1.0/(1.0+z*0.19);
-  float sx=x*zoom*depth*min(1.0,aspect/0.58)/aspect;
+  float depth=1.0/(1.0+z*0.55);
+  float sx=x*zoom*depth/aspect;
   float sy=(yy-cy)*zoom*depth;
-  if(kind>5.5){
-    float arrival=smoothstep(5.70,6.05,t);
-    float flash=arrival*(1.0-smoothstep(6.05,6.5,t));
-    float seedZ=fract(phase*7.31);
-    float scatter=1.0-smoothstep(4.47+seedZ*.48,5.68+seedZ*.28,t);
-    float angle=phase+scatter*3.7;
-    vec2 dir=vec2(cos(angle),sin(angle));
-    vec2 q=dir*scatter*(.042+.16*seedZ);
-    float twinkle=.73+.27*sin(phase*13.0+t*(2.0+pos.z*3.0));
-    alpha=smoothstep(4.38,4.96,t)*twinkle*(1.13+.60*flash);
-    if(kind<6.5) alpha*=0.35+0.65*smoothstep(-.32,.32,-sign(pos.z)*cos(rot-4.77)*cp);
-    if(kind>6.5){
-      float age=sat((t-5.86)/1.05);
-      q=vec2(cos(phase),sin(phase))*(.018+(.04+.14*pos.z)*(1.0-(1.0-age)*(1.0-age)));
-      q.y-=.04*age*age;
-      alpha=smoothstep(5.86,5.97,t)*(1.0-smoothstep(.15,1.0,age));
-    }
-    sx+=q.x*zoom*depth/aspect;
-    sy+=q.y*zoom*depth;
-  }
   gl_Position=vec4(sx,sy,z*0.5,1.0);
-  float scale=zoom*depth;
-  float diameter=sz*scale*1.6;
-  if(kind<0.5) diameter=clamp(sz*sqrt(scale)*1.17,2.3,6.5);
-  else if(kind<1.5) diameter=min(20.0,sz*sqrt(scale)*1.32);
-  else if(mode>5.5) diameter=sz*sqrt(scale/1.55)*1.16;
-  else if(mode<2.5) {diameter=min(9.0,diameter*0.79);alpha*=0.77+0.85*(1.0-on);}
-  else if(kind>3.5) diameter*=0.68;
-  gl_PointSize=max(1.5,pixelScale*diameter);
+  gl_PointSize=sz*zoom*depth*1.6;
   vA=alpha;
 }`;
 const FS=`
 precision mediump float;
-varying vec3 vCol; varying float vA; varying mediump float mode;
+varying vec3 vCol; varying float vA;
 void main(){
   vec2 d=gl_PointCoord-0.5;
   float r2=dot(d,d)*4.0;
-  float a;
-  if(mode<0.5 || (mode>3.5 && mode<4.5)){
-    a=1.0-smoothstep(0.21,0.65,r2);
-  }else if(mode<1.5){
-    a=0.92*(1.0-smoothstep(0.10,0.19,r2))+0.19*exp(-4.5*r2);
-  }else if(mode<2.5){
-    a=0.8*(1.0-smoothstep(0.06,0.27,r2))+0.12*exp(-4.0*r2);
-  }else if(mode>5.5){
-    a=0.88*(1.0-smoothstep(0.09,0.44,r2))+0.12*exp(-4.0*r2);
-  }else{
-    a=0.82*(1.0-smoothstep(0.06,0.38,r2))+0.14*exp(-4.0*r2);
-  }
+  float a=exp(-r2*3.2);
   if(a<0.01) discard;
   gl_FragColor=vec4(vCol*a*vA,1.0);
 }`;
@@ -285,71 +280,49 @@ gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);
 const stride=9*4;
 function attr(name,n,off){const l=gl.getAttribLocation(prog,name);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,n,gl.FLOAT,false,stride,off*4);}
 attr('pos',3,0);attr('col',3,3);attr('size',1,6);attr('kind',1,7);attr('phase',1,8);
-const U={};['t','aspect','rot','zoom','cy','pitch','pixelScale'].forEach(n=>U[n]=gl.getUniformLocation(prog,n));
+const U={};['t','aspect','rot','zoom','cy','burstT','burstC','pitch'].forEach(n=>U[n]=gl.getUniformLocation(prog,n));
 gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE); // additive glow
 gl.disable(gl.DEPTH_TEST);
 
-let W=0,H=0,dpr=1,quality=1,previous=0,slow=0,stable=0;
+let W=0,H=0,dpr=1;
 function resize(){
+  dpr=Math.min(window.devicePixelRatio||1,2);
   W=canvas.clientWidth;H=canvas.clientHeight;
-  if(!W||!H)return;
-  const native=Math.min(window.devicePixelRatio||1,4,Math.sqrt(4600000/(W*H)));
-  dpr=Math.min(native,Math.max(1.5,native*quality));
-  const w=Math.round(W*dpr),h=Math.round(H*dpr);
-  if(canvas.width!==w||canvas.height!==h){
-    canvas.width=w;canvas.height=h;
-  }
-  gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
-  gl.uniform1f(U.pixelScale,dpr*0.5);
+  canvas.width=W*dpr;canvas.height=H*dpr;
+  gl.viewport(0,0,canvas.width,canvas.height);
 }
 window.addEventListener('resize',resize);
-function tune(now){
-  const dt=now-previous;previous=now;
-  if(dt<=0||dt>150||document.hidden){slow=stable=0;return;}
-  slow=Math.max(0,slow+(dt>27?1:-2));
-  stable=dt<20?stable+1:0;
-  if(slow>=45 && quality>0.6){
-    quality=Math.max(.6,quality-.15);slow=stable=0;resize();
-  }else if(stable>=600 && quality<1){
-    quality=Math.min(1,quality+.05);slow=stable=0;resize();
-  }
-}
 
-let start=0,rot=0,rotV=0.0016,dragging=false,lastX=0,lastY=0,pitch=0.06,pinchD=0,userZoom=1;const pointers=new Map();
+let start=0,rot=0,rotV=0.0016,dragging=false,lastX=0,lastY=0,pitch=0.12,pinchD=0,userZoom=1,burstT=-10,burstC=[0,0];const pointers=new Map();
 const title=document.getElementById('title'),bless=document.getElementById('bless'),hint=document.getElementById('hint');
 function frame(now){
   requestAnimationFrame(frame);
   if(!start)start=now;
-  tune(now);
-  const t=(now-start)/1000, intro=t*1.2;
+  const t=(now-start)/1000;
   if(!dragging){rot+=rotV;rotV+=(0.0016-rotV)*0.01;}
-  // Rise in a sweeping arc, hold the star, then pull back to the full tree.
-  const lift=smooth(t/5.8), pull=smooth((t-5.94)/1.56);
-  const rush=smooth((t-3.45)/2.32);
-  const zoom=1.61+(1-pull)*(1.54+1.12*(1-smooth(t/2.1))+1.65*rush);
-  const cy=(.125+.805*lift)*(1-pull)+.50*pull;
-  const orbit=-1.14+4.99*smooth(t/5.85)+.45*pull;
-  const tilt=-.29*(1-lift)+.09*Math.sin(lift*Math.PI);
+  const zoom=1.55+0.75*(1-smooth(t/3.7))+0.25*(1-smooth(t/8.5));
+  const cy=0.52+(0.30-0.52)*(1-smooth((t-5)/3.5))+0.0;
   // background gradient via clear color pulse
-  const on=smooth((intro-6.85)*2);
+  const on=smooth((t-6.85)*2);
   gl.clearColor(0.012+0.02*on,0.035+0.05*on,0.09+0.10*on,1);
   gl.clear(gl.COLOR_BUFFER_BIT);
   gl.uniform1f(U.t,t);
-  gl.uniform1f(U.aspect,W/H);
-  gl.uniform1f(U.rot,rot+orbit);
+  gl.uniform1f(U.aspect,(W/H)*0.62);
+  gl.uniform1f(U.rot,rot);
   gl.uniform1f(U.zoom,zoom*userZoom*(H> W?1.0:0.62));
-  gl.uniform1f(U.pitch,pitch+tilt);
+  gl.uniform1f(U.pitch,pitch);
   gl.uniform1f(U.cy,cy);
+  gl.uniform1f(U.burstT,burstT);
+  gl.uniform2f(U.burstC,burstC[0],burstC[1]);
   gl.drawArrays(gl.POINTS,0,data.length/9);
-  title.style.opacity=smooth((t-7.12)/.88);
-  bless.style.opacity=smooth((t-8.1)/.92);
+  title.style.opacity=smooth(t-8);
+  bless.style.opacity=smooth(t-9.5);
 }
-canvas.addEventListener('pointerdown',e=>{tap=pointers.size?null:[e.clientX,e.clientY,performance.now()];pointers.set(e.pointerId,[e.clientX,e.clientY]);dragging=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId);
+canvas.addEventListener('pointerdown',e=>{pointers.set(e.pointerId,[e.clientX,e.clientY]);dragging=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId);
   if(pointers.size===2){const a=[...pointers.values()];pinchD=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]);}});
 canvas.addEventListener('pointermove',e=>{
   if(!pointers.has(e.pointerId))return;
   pointers.set(e.pointerId,[e.clientX,e.clientY]);
-  if(tap && Math.hypot(e.clientX-tap[0],e.clientY-tap[1])>9) tap=null;
   if(pointers.size===2){
     const a=[...pointers.values()];const d=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]);
     if(pinchD>0)userZoom=clamp(userZoom*d/pinchD,0.55,2.6);
@@ -357,43 +330,63 @@ canvas.addEventListener('pointermove',e=>{
   }
   const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;
   rot+=dx*0.008;rotV=dx*0.0006;
-  pitch=clamp(pitch-dy*0.004,-0.35,0.75);
+  pitch=clamp(pitch+dy*0.004,-0.35,0.75);
 });
-function release(e){
-  if(!pointers.delete(e.pointerId)) return;
-  const hit=tap; tap=null;
-  pinchD=0; dragging=pointers.size>0;
-  if(dragging){[lastX,lastY]=pointers.values().next().value;return;}
-  if(e.type!=='pointerup'||!hit||performance.now()-hit[2]>380||
-     Math.hypot(e.clientX-hit[0],e.clientY-hit[1])>9)return;
-  const x=e.clientX/W*2-1,y=1-e.clientY/H*2,t=(performance.now()-start)/1000;
-  const colors=[[1,.65,.17],[.26,.82,1],[1,.28,.54],[.65,.44,1]];
+canvas.addEventListener('pointerup',e=>{
+  pointers.delete(e.pointerId);
+  if(pointers.size<2)pinchD=0;
+  dragging=pointers.size>0;
+  if(pointers.size>0)return;
+  // tap = star burst
+  const t=(performance.now()-start)/1000;
+  burstT=t;
+  burstC=[(e.clientX/W*2-1)*((W/H)*0.62),1-e.clientY/H*2];
   const upd=new Float32Array(BURST*9);
-  for(let k=0;k<BURST;k+=5){
-    const angle=(k/5+rnd()*.6)*Math.PI*2/96;
-    const rgb=rnd()<.25?[1,.94,.76]:colors[slot];
-    const size=(2+rnd()*1.9)*2;
-    for(let j=0;j<5;j++)upd.set([x,y,t,...rgb,size,5+j*.023,angle],(k+j)*9);
+  for(let k=0;k<BURST;k++){
+    const o=k*9;
+    upd[o]=0;upd[o+1]=0;upd[o+2]=0;
+    const gold=rnd()<0.6;
+    upd[o+3]=gold?1:0.6;upd[o+4]=gold?0.85:0.85;upd[o+5]=gold?0.55:1;
+    upd[o+6]=2+rnd()*3.5;upd[o+7]=5;upd[o+8]=rnd()*Math.PI*2;
   }
   gl.bindBuffer(gl.ARRAY_BUFFER,buf);
-  gl.bufferSubData(gl.ARRAY_BUFFER,(burstStart+slot*BURST)*9*4,upd);
-  slot=(slot+1)%4;
-}
-for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,release);
+  gl.bufferSubData(gl.ARRAY_BUFFER,burstStart*9*4,upd);
+});
 
 // ---- gift card ----
 const card=document.getElementById('card'),box=document.getElementById('box'),
       sub=document.getElementById('sub'),no=document.getElementById('no');
 let tries=0;
+const music=document.getElementById('music');
+const VOCAL_START=3.4;   // “驯鹿的响铃”人声进入点（秒）
+let preludePlaying=false;
+function fadeVolume(to,ms){
+  const from=music.volume,t0=performance.now();
+  (function step(now){
+    const u=Math.min(1,(now-t0)/ms);
+    music.volume=from+(to-from)*u;
+    if(u<1)requestAnimationFrame(step);
+  })(t0);
+}
+// link opened: try to fade the prelude in (WeChat may block autoplay)
+music.volume=0;
+music.play().then(()=>{preludePlaying=true;fadeVolume(0.35,2500);}).catch(()=>{preludePlaying=false;});
+// keep prelude looping until the gift is opened
+music.addEventListener('timeupdate',()=>{
+  if(preludePlaying&&music.currentTime>=VOCAL_START-0.05){music.currentTime=0;}
+});
 document.getElementById('ok').onclick=function(){
   card.style.display='none';
   canvas.style.display='block';
   hint.style.display='block';
   resize();
-  const m=document.getElementById('music');
-  const play=()=>m.play().catch(()=>{canvas.addEventListener('pointerdown',()=>m.play().catch(()=>{}),{once:true});});
-  if(m.src)play();else m.addEventListener('loadedmetadata',play,{once:true});
+  // animation starts now, never waits for music
   requestAnimationFrame(frame);
+  // jump straight to the vocal line, in sync with the animation
+  preludePlaying=false;
+  try{music.currentTime=VOCAL_START;}catch(e){}
+  music.volume=0.9;
+  music.play().catch(()=>{});
 };
 no.onclick=function(){
   tries++;box.classList.remove('shake');void box.offsetWidth;box.classList.add('shake');
