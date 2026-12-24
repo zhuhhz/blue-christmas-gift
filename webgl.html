@@ -29,7 +29,7 @@
 <div id="bless">愿你有雪可赏，有人可念<br>岁岁欢喜 · 年年平安</div>
 <div id="hint">滑动旋转 · 双指缩放 · 点击星光</div>
 <div id="card"><div class="box" id="box">
-  <div class="icon">🎁</div>
+  <div class="icon">🎅</div>
   <h1>是否打开这份圣诞礼物？</h1>
   <p id="sub">一份专属的节日惊喜正在等待你</p>
   <div class="btns"><button id="ok">确定</button><button id="no">取消</button></div>
@@ -110,66 +110,14 @@ for(let k=0;k<SPIRAL;k++){
   if(k%4===0) push(Math.cos(a)*rad+(rnd()-0.5)*0.03,y+(rnd()-0.5)*0.04,Math.sin(a)*rad+(rnd()-0.5)*0.03,1,1,1,2.5+rnd()*3,2,u);
 }
 // snow: screen-space, phase packs speed; x/y in clip-ish coords handled in shader
-// snow in three depth layers: far small/slow/faint, near large/fast/soft
-[[700,0.15,1.1],[500,0.5,2.2],[300,0.95,4.2]].forEach(([count,depth,sz])=>{
-  for(let k=0;k<count;k++){
-    push(rnd()*2-1,rnd()*2-1,depth+(rnd()-0.5)*0.12,1,1,1,sz*(0.7+rnd()*0.7),3,rnd()*6.28);
-  }
-});
+const SNOW=1500;
+for(let k=0;k<SNOW;k++){
+  push(rnd()*2-1,rnd()*2-1,rnd(),1,1,1,1.2+rnd()*3.2,3,rnd()*6.28);
+}
 // ground glow
 for(let k=0;k<2600;k++){
   const a=rnd()*Math.PI*2, rr=Math.sqrt(rnd())*0.52;
   push(Math.cos(a)*rr,-0.015+rnd()*0.02,Math.sin(a)*rr*0.55,0.35,0.75,1.0,1.5+rnd()*3,4,rnd()*6.28);
-}
-// 3D Christmas star: extruded five-point star, raised centre, front+back faces
-(function(){
-  const R1=0.085,R2=0.036,DEPTH=0.028;
-  const pts=[];
-  for(let i=0;i<10;i++){
-    const a=Math.PI/2+i*Math.PI/5;
-    const r=i%2?R2:R1;
-    pts.push([Math.cos(a)*r,Math.sin(a)*r]);
-  }
-  function inStar(x,y){
-    let inside=false;
-    for(let i=0,j=9;i<10;j=i++){
-      const xi=pts[i][0],yi=pts[i][1],xj=pts[j][0],yj=pts[j][1];
-      if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))inside=!inside;
-    }
-    return inside;
-  }
-  let placed=0,guard=0;
-  while(placed<2600&&guard++<60000){
-    const x=(rnd()*2-1)*R1,y=(rnd()*2-1)*R1;
-    if(!inStar(x,y))continue;
-    const d=Math.hypot(x,y)/R1;
-    const zc=DEPTH*(1-d);            // domed centre
-    const face=rnd()<0.72?1:-1;
-    const warm=0.85+0.15*rnd();
-    push(x,y,face*zc*(0.55+0.45*rnd()),1.0*warm,0.88*warm,0.55*warm,2.0+rnd()*2.2,6,rnd()*6.28);
-    placed++;
-  }
-  // rim sparkle
-  for(let i=0;i<10;i++){
-    const a=pts[i],b=pts[(i+1)%10];
-    for(let k=0;k<26;k++){
-      const u=k/26;
-      push(a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,(rnd()-0.5)*DEPTH*1.4,1,0.95,0.75,2.6+rnd()*2,6,rnd()*6.28);
-    }
-  }
-  // halo
-  for(let k=0;k<500;k++){
-    const a=rnd()*Math.PI*2,r=R1*(1.05+rnd()*1.5);
-    push(Math.cos(a)*r,Math.sin(a)*r,(rnd()-0.5)*0.03,0.75,0.88,1.0,1.6+rnd()*2.6,6,rnd()*6.28);
-  }
-})();
-// gift-box transition particles: card scatters, converges to tree base, turns blue-white
-for(let k=0;k<1100;k++){
-  const a=rnd()*Math.PI*2, r=Math.sqrt(rnd());
-  // start inside the card box area (clip coords), colour red/green/gold
-  const c=rnd();
-  const col=c<0.4?[0.91,0.26,0.42]:c<0.75?[0.16,0.65,0.35]:[1.0,0.78,0.35];
-  push(Math.cos(a)*r*0.42,Math.sin(a)*r*0.30,0,col[0],col[1],col[2],2.2+rnd()*3.4,7,rnd()*6.28);
 }
 // click bursts: ring buffer of 600 points, repositioned on tap via attribute update
 const BURST=600, burstStart=V.length/9;
@@ -215,44 +163,16 @@ void main(){
       alpha=vis;
     }
   }else if(kind<3.5){      // snow, screen space
-    float sp=0.012+pos.z*pos.z*0.16;
-    float yy=fract(pos.y*0.5+0.5 - t*sp);
-    float xx=pos.x + (0.008+pos.z*0.045)*sin(t*(0.5+pos.z)+phase) + (cy-0.5)*0.16*pos.z;
+    float sp=0.03+pos.z*0.10;
+    float yy=fract(pos.y*0.5+0.5 - t*sp*0.5);
+    float xx=pos.x + 0.03*sin(t*0.6+phase) + (cy-0.5)*0.12*(0.3+pos.z);
     gl_Position=vec4(xx, yy*2.0-1.0, 0.0, 1.0);
-    gl_PointSize=size*(1.0+zoom*0.12);
-    vCol=vec3(0.92,0.96,1.0); vA=0.16+0.62*pos.z;
+    gl_PointSize=size*(0.7+pos.z)*(1.0+zoom*0.15);
+    vCol=vec3(0.92,0.96,1.0); vA=0.25+0.6*pos.z;
     return;
   }else if(kind<4.5){      // ground
     alpha=on*(0.35+0.65*fract(phase*7.31));
     vCol=col*on*(0.7+0.5*sin(t*4.0+phase*20.0));
-  }else if(kind<6.5){      // 3D star on tree top
-    float pop=exp(-pow((t-7.12)/0.39,2.0));
-    float lit=smooth1((h-0.92)/0.08);
-    float spin=rot+t*0.35*lit;
-    float ca2=cos(spin),sa2=sin(spin);
-    float lx=p.x*(1.0+0.9*pop),ly=p.y*(1.0+0.9*pop);
-    float x=lx*ca2-p.z*sa2;
-    float z=lx*sa2+p.z*ca2;
-    float depth=1.0/(1.0+z*0.55);
-    gl_Position=vec4(x*zoom*depth/aspect,(0.99+ly-cy)*zoom*depth,z*0.5,1.0);
-    gl_PointSize=size*zoom*depth*1.7*(1.0+0.8*pop);
-    float facing=0.55+0.45*abs(ca2);
-    vCol=col*(0.25+1.6*lit*facing)*(1.0+1.8*pop)*(0.92+0.08*sin(t*3.0+phase*9.0));
-    vA=0.15+0.85*lit;
-    return;
-  }else if(kind<7.5){      // gift transition
-    float u=sat(t/1.9);
-    vec2 start=pos.xy;
-    vec2 scatter=start+vec2(cos(phase),sin(phase))*(0.22+0.35*fract(phase*2.39))*smooth1(u/0.35);
-    scatter.y+=0.10*sin(phase*3.0+t*2.0)*u;
-    vec2 base=vec2((fract(phase*5.17)-0.5)*0.30,-0.60+fract(phase*7.93)*0.10);
-    vec2 c=mix(scatter,base,smooth1((u-0.30)/0.62));
-    gl_Position=vec4(c.x/max(aspect,0.6)*0.62,c.y,0.0,1.0);
-    gl_PointSize=size*(1.0+0.6*sin(u*3.14159));
-    vec3 blue=vec3(0.55,0.82,1.0);
-    vCol=mix(col,blue,smooth1((u-0.35)/0.5))*1.25;
-    vA=(1.0-smooth1((u-0.82)/0.18))*step(t,2.0);
-    return;
   }else{                   // burst
     float age=t-burstT;
     float life=sat(1.0-age/1.1);
@@ -378,36 +298,14 @@ canvas.addEventListener('pointerup',e=>{
 const card=document.getElementById('card'),box=document.getElementById('box'),
       sub=document.getElementById('sub'),no=document.getElementById('no');
 let tries=0;
-const music=document.getElementById('music');
-const VOCAL_START=3.4;   // “驯鹿的响铃”人声进入点（秒）
-let preludePlaying=false;
-function fadeVolume(to,ms){
-  const from=music.volume,t0=performance.now();
-  (function step(now){
-    const u=Math.min(1,(now-t0)/ms);
-    music.volume=from+(to-from)*u;
-    if(u<1)requestAnimationFrame(step);
-  })(t0);
-}
-// link opened: try to fade the prelude in (WeChat may block autoplay)
-music.volume=0;
-music.play().then(()=>{preludePlaying=true;fadeVolume(0.35,2500);}).catch(()=>{preludePlaying=false;});
-// keep prelude looping until the gift is opened
-music.addEventListener('timeupdate',()=>{
-  if(preludePlaying&&music.currentTime>=VOCAL_START-0.05){music.currentTime=0;}
-});
 document.getElementById('ok').onclick=function(){
   card.style.display='none';
   canvas.style.display='block';
   hint.style.display='block';
   resize();
-  // animation starts now, never waits for music
+  const m=document.getElementById('music');
+  m.play().catch(()=>{});
   requestAnimationFrame(frame);
-  // jump straight to the vocal line, in sync with the animation
-  preludePlaying=false;
-  try{music.currentTime=VOCAL_START;}catch(e){}
-  music.volume=0.9;
-  music.play().catch(()=>{});
 };
 no.onclick=function(){
   tries++;box.classList.remove('shake');void box.offsetWidth;box.classList.add('shake');
