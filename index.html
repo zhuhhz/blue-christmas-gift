@@ -29,7 +29,7 @@
 <div id="bless">愿你有雪可赏，有人可念<br>岁岁欢喜 · 年年平安</div>
 <div id="hint">滑动旋转 · 双指缩放 · 点击星光</div>
 <div id="card"><div class="box" id="box">
-  <div class="icon">🎅</div>
+  <div class="icon">🎁</div>
   <h1>是否打开这份圣诞礼物？</h1>
   <p id="sub">一份专属的节日惊喜正在等待你</p>
   <div class="btns"><button id="ok">确定</button><button id="no">取消</button></div>
@@ -163,6 +163,14 @@ for(let k=0;k<2600;k++){
     push(Math.cos(a)*r,Math.sin(a)*r,(rnd()-0.5)*0.03,0.75,0.88,1.0,1.6+rnd()*2.6,6,rnd()*6.28);
   }
 })();
+// gift-box transition particles: card scatters, converges to tree base, turns blue-white
+for(let k=0;k<1100;k++){
+  const a=rnd()*Math.PI*2, r=Math.sqrt(rnd());
+  // start inside the card box area (clip coords), colour red/green/gold
+  const c=rnd();
+  const col=c<0.4?[0.91,0.26,0.42]:c<0.75?[0.16,0.65,0.35]:[1.0,0.78,0.35];
+  push(Math.cos(a)*r*0.42,Math.sin(a)*r*0.30,0,col[0],col[1],col[2],2.2+rnd()*3.4,7,rnd()*6.28);
+}
 // click bursts: ring buffer of 600 points, repositioned on tap via attribute update
 const BURST=600, burstStart=V.length/9;
 for(let k=0;k<BURST;k++) push(0,-10,0,1,0.9,0.6,3,5,0);
@@ -231,6 +239,19 @@ void main(){
     float facing=0.55+0.45*abs(ca2);
     vCol=col*(0.25+1.6*lit*facing)*(1.0+1.8*pop)*(0.92+0.08*sin(t*3.0+phase*9.0));
     vA=0.15+0.85*lit;
+    return;
+  }else if(kind<7.5){      // gift transition
+    float u=sat(t/1.9);
+    vec2 start=pos.xy;
+    vec2 scatter=start+vec2(cos(phase),sin(phase))*(0.22+0.35*fract(phase*2.39))*smooth1(u/0.35);
+    scatter.y+=0.10*sin(phase*3.0+t*2.0)*u;
+    vec2 base=vec2((fract(phase*5.17)-0.5)*0.30,-0.60+fract(phase*7.93)*0.10);
+    vec2 c=mix(scatter,base,smooth1((u-0.30)/0.62));
+    gl_Position=vec4(c.x/max(aspect,0.6)*0.62,c.y,0.0,1.0);
+    gl_PointSize=size*(1.0+0.6*sin(u*3.14159));
+    vec3 blue=vec3(0.55,0.82,1.0);
+    vCol=mix(col,blue,smooth1((u-0.35)/0.5))*1.25;
+    vA=(1.0-smooth1((u-0.82)/0.18))*step(t,2.0);
     return;
   }else{                   // burst
     float age=t-burstT;
