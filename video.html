@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>圣诞礼物</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#04101f; overflow:hidden; font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; }
+  #v { position:fixed; inset:0; width:100%; height:100%; object-fit:cover; display:none; }
+  @media (min-aspect-ratio: 1/1) { #v { object-fit:contain; } }
+  #card { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:radial-gradient(ellipse at 50% 40%, #0a2a4a 0%, #04101f 70%); }
+  .box { background:rgba(255,255,255,.96); border-radius:20px; padding:36px 32px 28px; text-align:center; width:min(84vw,340px); box-shadow:0 20px 60px rgba(0,0,0,.5); }
+  .box .icon { font-size:52px; line-height:1; }
+  .box h1 { font-size:20px; color:#1a1a2e; margin:16px 0 8px; }
+  .box p { font-size:14px; color:#888; margin-bottom:24px; }
+  .btns { display:flex; gap:12px; justify-content:center; }
+  button { border:none; border-radius:24px; padding:11px 34px; font-size:16px; cursor:pointer; transition:transform .2s; }
+  #ok { background:#e8436b; color:#fff; }
+  #no { background:#eee; color:#999; }
+  .shake { animation:shake .4s; }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-8px)} 75%{transform:translateX(8px)} }
+  #replay { position:fixed; right:18px; bottom:calc(18px + env(safe-area-inset-bottom)); display:none; background:rgba(255,255,255,.18); color:#fff; backdrop-filter:blur(6px); padding:9px 20px; font-size:14px; }
+</style>
+</head>
+<body>
+<video id="v" playsinline preload="auto" x5-video-player-type="h5" x5-playsinline webkit-playsinline></video>
+<div id="card">
+  <div class="box" id="box">
+    <div class="icon">🎅</div>
+    <h1>是否打开这份圣诞礼物？</h1>
+    <p id="sub">一份专属的节日惊喜正在等待你</p>
+    <div class="btns">
+      <button id="ok">确定</button>
+      <button id="no">取消</button>
+    </div>
+  </div>
+</div>
+<button id="replay">再看一次</button>
+<script>
+  var v=document.getElementById('v'),card=document.getElementById('card'),box=document.getElementById('box'),
+      sub=document.getElementById('sub'),no=document.getElementById('no'),replay=document.getElementById('replay'),tries=0;
+  var ok=document.getElementById('ok'), localURL='', direct=false;
+  function prepare(){
+    ok.disabled=true; ok.textContent='准备中…';
+    var req=new XMLHttpRequest();
+    req.open('GET','gift.mp4',true);
+    req.responseType='arraybuffer'; req.timeout=45000;
+    req.onprogress=function(e){
+      if(e.lengthComputable) ok.textContent='加载 '+Math.floor(e.loaded/e.total*100)+'%';
+    };
+    function fallback(){
+      direct=true; v.src='gift.mp4'; ok.disabled=false;
+      sub.textContent='预加载失败，可以尝试在线播放'; ok.textContent='在线播放';
+    }
+    req.onerror=req.ontimeout=fallback;
+    req.onload=function(){
+      if(req.status!==200 || !req.response || !req.response.byteLength) return fallback();
+      try{
+        localURL=URL.createObjectURL(new Blob([req.response],{type:'video/mp4'}));
+        v.src=localURL; ok.disabled=false; ok.textContent='确定';
+      } catch(e){fallback();}
+    };
+    req.send();
+  }
+  function failed(){
+    card.style.display=''; v.style.display='none'; ok.disabled=false;
+    if(!direct){
+      direct=true; v.removeAttribute('src');
+      sub.textContent='当前浏览器无法播放缓存视频'; ok.textContent='在线播放';
+    }else{
+      sub.textContent='播放失败，请重试或用浏览器打开'; ok.textContent='重试';
+    }
+  }
+  v.onerror=failed;
+  ok.onclick=function(){
+    if(direct) v.src='gift.mp4';
+    card.style.display='none'; v.style.display='block';
+    v.muted=false; v.controls=true;
+    var p=v.play();
+    if(p&&p.catch)p.catch(function(e){if(e.name!=='AbortError')failed();});
+  };
+  prepare();
+  no.onclick=function(){
+    tries++; box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake');
+    sub.textContent='再想想嘛，惊喜真的在等你';
+    no.style.transform='scale('+Math.max(.55,1-tries*.15)+')';
+  };
+  v.onclick=function(){ v.paused?v.play():v.pause(); };
+  v.onended=function(){ replay.style.display='block'; };
+  replay.onclick=function(){ replay.style.display='none'; v.currentTime=0; v.play(); };
+</script>
+</body>
+</html>
