@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>圣诞礼物</title>
-<meta name="app-version" content="cinematic-gift-foreground-snow-20261224">
+<meta name="app-version" content="gift-lights-prelude-20261224">
 <style>
   *{margin:0;padding:0;box-sizing:border-box}
   html,body{height:100%;background:#04101f;overflow:hidden;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
@@ -45,8 +45,8 @@
 <canvas id="giftfx" aria-hidden="true"></canvas>
 <audio id="prelude" preload="auto" loop playsinline></audio>
 <audio id="music" preload="auto" loop playsinline></audio>
+<script defer src="christmas-prelude.js" onload="playPrelude()"></script>
 <script defer src="christmas-star.js"></script>
-<script defer src="christmas-prelude.js"></script>
 <script>
 "use strict";
 // seeded RNG so the tree is the same every visit
@@ -502,6 +502,27 @@ function makeGift(){
     push3(edge*.145,.568,.63*u,[250,223,178],[0,1,0],.7);
     push3(.75*u,.568,edge*.145,[250,223,178],[0,1,0],.7);
   }
+  // A loop of fairy lights follows the gift's actual four 3D faces.
+  // Subtle jewel tones, with small warm-white cores, not a solid neon tube.
+  const bulbColors=[[255,208,139],[111,222,194],[245,125,151],[136,205,255],[255,240,206]];
+  for(let face=0;face<4;face++){
+    const n=face===0?[0,0,1]:face===1?[1,0,0]:face===2?[0,0,-1]:[-1,0,0];
+    for(let k=0;k<=56;k++){
+      const u=k/56,along=(2*u-1),y=.24-.12*Math.sin(u*Math.PI);
+      let x=0,z=0;
+      if(face===0){x=along*.71;z=.593;}
+      else if(face===1){x=.712;z=-along*.59;}
+      else if(face===2){x=-along*.71;z=-.593;}
+      else{x=-.712;z=along*.59;}
+      // Tiny beads of wire disappear into the box edges.
+      push3(x,y,z,[87,126,114],n,.38);
+      if(k>0&&k<56&&k%7===0){
+        const rgb=bulbColors[(face*3+k/7)%bulbColors.length];
+        push3(x,y-.018,z,rgb,n,1.24+Math.random()*.33);
+        out[out.length-1].light=true;
+      }
+    }
+  }
   // Fine parallel piping underneath the lid, like a premium gift box.
   for(const side of [-1,1])for(let k=0;k<72;k++){
     const u=k/71*2-1;
@@ -600,7 +621,13 @@ function giftFrame(now){
       a=(.78+.22*Math.sin(p.phase+age*7))*(1-smooth((age-1.3)/.8));
       r*=1+0.45*Math.sin(converge*Math.PI);
     }
-    dot(x,y,r,rgb,a);
+    if(p.light&&!opened){
+      const pulse=.74+.26*Math.sin(t*(1.45+p.v*.42)+p.phase);
+      const glow=a*pulse;
+      dot(x,y,r*2.35,rgb,.12*glow);
+      dot(x,y,r*1.28,rgb,.63*glow);
+      dot(x,y,r*.56,"#fff7db",.84*glow);
+    }else dot(x,y,r,rgb,a);
   }
   gc.globalAlpha=1;requestAnimationFrame(giftFrame);
 }
@@ -609,11 +636,17 @@ requestAnimationFrame(giftFrame);
 // Original song excerpt starts at the vocal pickup. The prelude uses only the
 // intro from the owner's uploaded recording; it must never gate the animation.
 const prelude=document.getElementById('prelude'),music=document.getElementById('music');
+let preludePending=false;
 function playPrelude(){
-  if(opened)return;
-  prelude.play().then(()=>{if(opened)prelude.pause();}).catch(()=>{});
+  if(opened||preludePending||!prelude.src||!prelude.paused)return;
+  preludePending=true;
+  // The audio excerpt already contains a baked-in fade, even on iOS.
+  prelude.play().then(()=>{if(opened)prelude.pause();}).catch(()=>{/* keep waiting silently for confirmation */}).finally(()=>{preludePending=false;});
 }
+// Start on the small prelude script’s load, not the larger vocal script.
+// A bridge-ready event is just another normal playback attempt; never delay the animation.
 document.addEventListener("DOMContentLoaded",playPrelude,{once:true});
+document.addEventListener("WeixinJSBridgeReady",playPrelude,{once:true});
 function startVocal(){
   prelude.pause();try{prelude.currentTime=0;}catch(_){}
   const tryPlay=()=>{try{music.currentTime=0;}catch(_){} return music.play().catch(()=>{});};
