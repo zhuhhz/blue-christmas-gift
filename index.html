@@ -130,7 +130,7 @@ const gl=canvas.getContext('webgl',{antialias:false,alpha:false});
 const VS=`
 attribute vec3 pos; attribute vec3 col; attribute float size; attribute float kind; attribute float phase;
 uniform float t; uniform float aspect; uniform float rot; uniform float zoom; uniform float cy;
-uniform float pitch;
+uniform float pitch; uniform float pixelScale;
 varying vec3 vCol; varying float vA;
 float sat(float x){return clamp(x,0.,1.);}
 float smooth1(float x){x=sat(x);return x*x*(3.-2.*x);}
@@ -170,7 +170,7 @@ void main(){
     float yy=fract(pos.y*0.5+0.5 - t*sp*0.5);
     float xx=pos.x + 0.03*sin(t*0.6+phase) + (cy-0.5)*0.12*(0.3+pos.z);
     gl_Position=vec4(xx, yy*2.0-1.0, 0.0, 1.0);
-    gl_PointSize=size*(0.7+pos.z)*(1.0+zoom*0.15);
+    gl_PointSize=pixelScale*size*(0.7+pos.z)*(1.0+zoom*0.15);
     vCol=vec3(0.92,0.96,1.0); vA=0.25+0.6*pos.z;
     return;
   }else if(kind<4.5){      // ground
@@ -186,7 +186,7 @@ void main(){
     offset.y-=0.18*a*a;
     offset.x*=0.62/aspect;
     gl_Position=vec4(pos.xy+offset,0.0,1.0);
-    gl_PointSize=size*(0.55+life);
+    gl_PointSize=pixelScale*size*(0.55+life);
     vCol=col*(1.0+0.3*sin(phase*7.0+a*23.0));
     vA=life*step(lag,age)*exp(-lag*23.0);
     return;
@@ -202,7 +202,7 @@ void main(){
   float sx=x*zoom*depth/aspect;
   float sy=(yy-cy)*zoom*depth;
   gl_Position=vec4(sx,sy,z*0.5,1.0);
-  gl_PointSize=sz*zoom*depth*1.6;
+  gl_PointSize=pixelScale*sz*zoom*depth*1.6;
   vA=alpha;
 }`;
 const FS=`
@@ -228,24 +228,42 @@ gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);
 const stride=9*4;
 function attr(name,n,off){const l=gl.getAttribLocation(prog,name);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,n,gl.FLOAT,false,stride,off*4);}
 attr('pos',3,0);attr('col',3,3);attr('size',1,6);attr('kind',1,7);attr('phase',1,8);
-const U={};['t','aspect','rot','zoom','cy','pitch'].forEach(n=>U[n]=gl.getUniformLocation(prog,n));
+const U={};['t','aspect','rot','zoom','cy','pitch','pixelScale'].forEach(n=>U[n]=gl.getUniformLocation(prog,n));
 gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE); // additive glow
 gl.disable(gl.DEPTH_TEST);
 
-let W=0,H=0,dpr=1;
+let W=0,H=0,dpr=1,quality=1,previous=0,slow=0,stable=0;
 function resize(){
-  dpr=Math.min(window.devicePixelRatio||1,2);
   W=canvas.clientWidth;H=canvas.clientHeight;
-  canvas.width=W*dpr;canvas.height=H*dpr;
-  gl.viewport(0,0,canvas.width,canvas.height);
+  if(!W||!H)return;
+  const native=Math.min(window.devicePixelRatio||1,4,Math.sqrt(4600000/(W*H)));
+  dpr=Math.min(native,Math.max(1.5,native*quality));
+  const w=Math.round(W*dpr),h=Math.round(H*dpr);
+  if(canvas.width!==w||canvas.height!==h){
+    canvas.width=w;canvas.height=h;
+  }
+  gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
+  gl.uniform1f(U.pixelScale,dpr*0.5);
 }
 window.addEventListener('resize',resize);
+function tune(now){
+  const dt=now-previous;previous=now;
+  if(dt<=0||dt>150||document.hidden){slow=stable=0;return;}
+  slow=Math.max(0,slow+(dt>27?1:-2));
+  stable=dt<20?stable+1:0;
+  if(slow>=45 && quality>0.6){
+    quality=Math.max(.6,quality-.15);slow=stable=0;resize();
+  }else if(stable>=600 && quality<1){
+    quality=Math.min(1,quality+.05);slow=stable=0;resize();
+  }
+}
 
 let start=0,rot=0,rotV=0.0016,dragging=false,lastX=0,lastY=0,pitch=0.06,pinchD=0,userZoom=1;const pointers=new Map();
 const title=document.getElementById('title'),bless=document.getElementById('bless'),hint=document.getElementById('hint');
 function frame(now){
   requestAnimationFrame(frame);
   if(!start)start=now;
+  tune(now);
   const t=(now-start)/1000;
   if(!dragging){rot+=rotV;rotV+=(0.0016-rotV)*0.01;}
   const zoom=1.55+0.22*(1-smooth(t/3.7))+0.13*(1-smooth(t/8.5));
@@ -292,7 +310,7 @@ function release(e){
   for(let k=0;k<BURST;k+=5){
     const angle=(k/5+rnd()*.6)*Math.PI*2/96;
     const rgb=rnd()<.25?[1,.94,.76]:colors[slot];
-    const size=(2+rnd()*1.9)*dpr;
+    const size=(2+rnd()*1.9)*2;
     for(let j=0;j<5;j++)upd.set([x,y,t,...rgb,size,5+j*.023,angle],(k+j)*9);
   }
   gl.bindBuffer(gl.ARRAY_BUFFER,buf);
