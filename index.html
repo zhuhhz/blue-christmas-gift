@@ -4,22 +4,25 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>圣诞礼物</title>
-<meta name="app-version" content="volumetric-star-20261224">
+<meta name="app-version" content="starlight-entrance-20261224">
 <style>
   *{margin:0;padding:0;box-sizing:border-box}
   html,body{height:100%;background:#04101f;overflow:hidden;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
   #gl{position:fixed;inset:0;width:100%;height:100%;display:none;touch-action:none}
-  #card{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 35%,#102c45 0%,#061323 64%,#030b16 100%);z-index:5}
+  #card{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 38%,#112438 0%,#061321 45%,#02070e 92%);z-index:5}
   #giftfx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:6;}
   #card.opening{opacity:0;pointer-events:none;transition:opacity .32s ease-out}
-  .box{background:linear-gradient(145deg,rgba(21,50,71,.65),rgba(6,19,33,.45));border:1px solid rgba(136,194,226,.20);border-radius:26px;padding:25px 20px 29px;text-align:center;width:min(88vw,350px);box-shadow:0 20px 70px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.08)}
-  .box .icon{height:150px;position:relative;line-height:1}
-  .box h1{font-size:clamp(17px,5.2vw,20px);color:#e9f5ff;margin:17px 0 9px;letter-spacing:.04em;text-shadow:0 0 14px #8cbeee66}
-  .box p{font-size:13px;color:#a8bdce;margin-bottom:27px}
+  .box{background:none;border:none;border-radius:0;padding:4px 12px 18px;text-align:center;width:min(92vw,440px);position:relative;box-shadow:none}
+  .box .icon{height:clamp(175px,36vh,272px);position:relative;line-height:1;margin:0 auto 16px}
+  .box h1{font-size:clamp(18px,5.4vw,23px);color:#e6edf4;margin:12px 0 10px;letter-spacing:.11em;font-weight:400;text-shadow:0 0 18px #a7c4de38}
+  .box p{font-size:12px;color:#8095a7;margin-bottom:31px;letter-spacing:.10em}
+  .box .eyebrow{font-family:Georgia,serif;font-size:11px;letter-spacing:.33em;color:#bea987;text-transform:uppercase;margin:0 0 7px}
+  @media(max-height:570px){.box .icon{height:175px;margin-bottom:7px}.box p{margin-bottom:18px}.box h1{margin:8px 0}.box{padding-bottom:5px}}
   .btns{display:flex;gap:12px;justify-content:center}
   button{border:none;border-radius:24px;padding:11px 34px;font-size:16px;cursor:pointer;transition:transform .2s}
-  #ok{background:linear-gradient(135deg,#b42850,#f17283);color:#fff;box-shadow:0 5px 22px #e14c7142}#no{background:#162b3e;color:#a9bcce;border:1px solid #416077}
-  #card button{min-width:98px;min-height:44px;padding:11px 26px}
+  #ok{background:rgba(11,17,27,.48);color:#f1dfb8;box-shadow:0 0 25px #cdb17d14,inset 0 0 16px #cdb17d09;border:1px solid #c8ac7990;letter-spacing:.13em;font-weight:400}#no{background:transparent;color:#8095a7;letter-spacing:.10em;border:1px solid #7b95a630}
+  #card button{min-width:108px;min-height:44px;padding:10px 22px}
+  #card button:active{transform:scale(.97)}
   .shake{animation:shake .4s}
   @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
   #title{position:fixed;top:3%;left:0;right:0;text-align:center;color:#eaf6ff;font-family:Georgia,"Times New Roman",serif;font-style:italic;font-size:clamp(30px,9vw,54px);letter-spacing:2px;text-shadow:0 0 24px rgba(120,200,255,.9);opacity:0;z-index:3;pointer-events:none}
@@ -34,6 +37,7 @@
 <div id="hint">滑动旋转 · 双指缩放 · 轻点放烟花</div>
 <div id="card"><div class="box" id="box">
   <div class="icon" id="giftIcon" aria-hidden="true"></div>
+  <div class="eyebrow">A Christmas Wish</div>
   <h1>是否打开这份圣诞礼物？</h1>
   <p id="sub">一份专属的节日惊喜正在等待你</p>
   <div class="btns"><button id="ok">确定</button><button id="no">取消</button></div>
@@ -141,19 +145,19 @@ for(let i=0;i<10;i++){
       const u=rnd(),r=Math.sqrt(rnd());
       const x=(a[0]*(1-u)+b[0]*u)*r,y=(a[1]*(1-u)+b[1]*u)*r;
       // Beveled solid face: raised center, real slab thickness at the contour.
-      const z=side*(.25+.34*(1-r));
-      const bright=.75+.22*(i%2)+.06*rnd();
-      push(x,y,z,bright,.47+.24*(i%2),.08+.08*rnd(),1.7+rnd()*1.05,6,rnd()*6.283);
+      const z=side*(.21+.34*(1-r));
+      const bright=.62+.16*(i%2)+.08*rnd();
+      push(x,y,z,bright,.53+.16*(i%2),.24+.17*rnd(),1.0+rnd()*.55,6,rnd()*6.283);
     }
-    for(let j=0;j<22;j++){
-      const u=j/22;
-      push(a[0]*(1-u)+b[0]*u,a[1]*(1-u)+b[1]*u,.25*side,1,.78,.24,2.1+rnd()*.7,6,rnd()*6.283);
+    for(let j=0;j<27;j++){
+      const u=j/27;
+      push(a[0]*(1-u)+b[0]*u,a[1]*(1-u)+b[1]*u,.21*side,1,.87,.65,1.25+rnd()*.5,6,rnd()*6.283);
     }
   }
   // The side wall is an actual rectangle from back rim to front rim.
   for(let j=0;j<57;j++){
-    const u=rnd(),z=(rnd()-.5)*.50;
-    push(a[0]*(1-u)+b[0]*u,a[1]*(1-u)+b[1]*u,z,.92,.47+.1*rnd(),.07,1.75+rnd()*.7,6,rnd()*6.283);
+    const u=rnd(),z=(rnd()-.5)*.42;
+    push(a[0]*(1-u)+b[0]*u,a[1]*(1-u)+b[1]*u,z,.73,.44+.13*rnd(),.18,1.0+rnd()*.45,6,rnd()*6.283);
   }
 }
 for(let j=0;j<190;j++)push(0,0,rnd(),1,.67,.2,2+3*rnd(),7,j*2.39996);
@@ -178,7 +182,7 @@ void main(){
   float h=sat(intro/7.0);
   float on=smooth1((intro-6.85)*2.0);
   // Independent Y-axis revolution continues after the initial hero shot.
-  float starAngle=-4.77+0.24*smoothstep(5.68,6.15,t)+0.68*max(0.0,t-6.15);
+  float starAngle=-4.77+0.24*smoothstep(5.68,6.15,t)+0.34*max(0.0,t-6.15);
   vec3 p=pos; float alpha=1.0; float sz=size;
   if(kind<0.5){            // tree
     float reveal=smooth1((p.y*0.95-(1.0-h)*1.05)/0.22+0.5);
@@ -215,12 +219,12 @@ void main(){
     // Orient the star toward the opening shot, then rotate with the tree.
     p=vec3(0.0,0.962,0.0);
     if(kind<6.5){
-      float tiltStar=.15*sin(t*.45);
+      float tiltStar=.095*sin(t*.45);
       vec3 v=vec3(pos.x,pos.y*cos(tiltStar)-pos.z*sin(tiltStar),pos.y*sin(tiltStar)+pos.z*cos(tiltStar));
       float a=starAngle;
       p+=0.032*vec3(v.x*cos(a)-v.z*sin(a),v.y,v.x*sin(a)+v.z*cos(a));
     }
-    vCol=col*1.24;
+    vCol=col*1.04;
   }else{                   // burst
     float age=t-pos.z;
     float lag=kind-5.0;
@@ -255,11 +259,11 @@ void main(){
     vec2 dir=vec2(cos(angle),sin(angle));
     vec2 q=dir*scatter*(.042+.16*seedZ);
     float twinkle=.73+.27*sin(phase*13.0+t*(2.0+pos.z*3.0));
-    alpha=smoothstep(4.38,4.96,t)*twinkle*(1.13+.60*flash);
+    alpha=smoothstep(4.38,4.96,t)*twinkle*(.92+.28*flash);
     if(kind<6.5){
       float facing=cos(rot+starAngle)*cp;
       float front=smoothstep(-.25,.25,-sign(pos.z)*facing);
-      float sideWall=1.0-smoothstep(.19,.255,abs(pos.z));
+      float sideWall=1.0-smoothstep(.15,.216,abs(pos.z));
       float shade=mix(.17+.83*front,.38+.62*(1.0-abs(facing)),sideWall);
       alpha*=shade;
     }
@@ -438,24 +442,59 @@ function sampleShape(x,y,w,h,paint,stride=3){
       size:.7+Math.random()*.65,phase:Math.random()*6.283});
   }
 }
-function paintGift(c,w,h){
-  c.save();c.translate(w/2,h/2);c.scale(w/172,h/146);
-  // Red box face, slightly darker right side, stepped lid, emerald ribbons and gold sparkle.
-  const path=(arr,fill)=>{c.fillStyle=fill;c.beginPath();arr.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill();};
-  path([[-53,-21],[0,-45],[60,-22],[60,41],[0,69],[-53,42]],'#bc365c');
-  path([[0,-1],[60,-22],[60,41],[0,69]],'#8d2246');
-  path([[-53,-21],[0,-45],[60,-22],[0,2]],'#f0617b');
-  path([[-60,-28],[0,-53],[65,-30],[65,-15],[0,11],[-60,-14]],'#e7506b');
-  path([[0,-3],[65,-30],[65,-15],[0,11]],'#a52a49');
-  path([[-7,4],[7,0],[7,65],[0,69],[-7,65]],'#36b98d');
-  path([[-60,-28],[-47,-34],[16,-10],[2,-4]],'#5ed7a0');
-  path([[-53,14],[0,37],[60,11],[60,21],[0,49],[-53,25]],'#41bf8a');
-  path([[0,-53],[10,-49],[-41,-25],[-52,-30]],'#89e6af');
-  c.lineWidth=8;c.strokeStyle='#ffd78d';c.lineCap='round';
-  c.beginPath();c.moveTo(0,-36);c.bezierCurveTo(-76,-40,-51,-83,-10,-48);c.moveTo(0,-36);c.bezierCurveTo(65,-42,47,-86,10,-49);c.stroke();
-  c.lineWidth=6;c.strokeStyle='#67df9d';c.beginPath();c.moveTo(0,-36);c.quadraticCurveTo(-12,-55,-33,-57);c.moveTo(0,-36);c.quadraticCurveTo(17,-57,35,-58);c.stroke();
-  c.fillStyle='#ffda8c';c.beginPath();c.arc(0,-36,6,0,Math.PI*2);c.fill();
-  c.restore();
+// Pure 3D point-cloud entrance. No bitmap, emoji, or opaque card.
+// Every gift surface, ribbon, bow and orbit has a position in XYZ.
+let giftCX=0,giftCY=0,giftScale=1;
+function makeGift(){
+  const out=[];
+  const push3=(wx,wy,wz,rgb,n=[0,0,1],size=.8)=>{
+    out.push({wx,wy,wz,nx:n[0],ny:n[1],nz:n[2],x:0,y:0,
+      r:rgb[0],g:rgb[1],b:rgb[2],size,
+      angle:Math.random()*6.283,v:.36+Math.random()*.64,phase:Math.random()*6.283,model:true,shade:1});
+  };
+  const hue=(ribbon,edge,lid)=>edge?[244,205,153]:ribbon?[103,202,173]:lid?[192,89,117]:[155,70,94];
+  // Sample a real cuboid and lid in 3D, with fine translucent particle surfaces.
+  for(const def of [{w:.69,d:.57,lo:-.64,hi:.36,lid:false},{w:.75,d:.63,lo:.36,hi:.56,lid:true}]){
+    const {w,d,lo,hi,lid}=def;
+    for(const side of [-1,1]){
+      for(let a=0;a<=23;a++)for(let b=0;b<=Math.max(4,Math.round((hi-lo)*17));b++){
+        const v=b/Math.max(4,Math.round((hi-lo)*17)),y=lo+v*(hi-lo),u=a/23;
+        const x=w*(2*u-1);const edge=(a===0||a===23||b===0||v===1);
+        push3(x,y,side*d,hue(Math.abs(x)<.13,edge,lid),[0,0,side],edge?1.0:.56+Math.random()*.24);
+        const z=d*(2*u-1);
+        push3(side*w,y,z,hue(Math.abs(z)<.13,edge,lid),[side,0,0],edge?1.0:.56+Math.random()*.24);
+      }
+      for(let a=0;a<=23;a++)for(let b=0;b<=20;b++){
+        const x=w*(2*a/23-1),z=d*(2*b/20-1),edge=a===0||a===23||b===0||b===20;
+        if(side<0&&!edge)continue;
+        push3(x,side>0?hi:lo,z,hue(Math.abs(x)<.13||Math.abs(z)<.13,edge,lid),[0,side,0],edge?1.0:.6);
+      }
+    }
+  }
+  // Two curved gold ribbon loops, sampled over their thickness.
+  for(const side of [-1,1])for(let i=0;i<110;i++){
+    const q=i/109,a=q*Math.PI*2;
+    const x=side*(.03+.43*Math.sin(a*.5)),y=.56+.43*Math.sin(a*.5)+.06*Math.sin(a);
+    const z=.22*Math.sin(a);
+    for(const k of [-1,1])push3(x+k*.027,y,z,[241,213,164],[0,.6,.8],.84);
+  }
+  // A restrained orbit of tiny icy-gold dust, poised to stream down to the tree.
+  for(let k=0;k<190;k++){
+    const a=k*2.399963;const q=Math.random(),r=1.05+q*.45;
+    push3(r*Math.cos(a),-.08+.17*Math.sin(a*2)+(.5-q)*.18,r*Math.sin(a),q>.76?[237,209,158]:[98,158,206],[0,0,1],.42+q*.4);
+  }
+  return out;
+}
+function projectGift(p,t){
+  const yaw=.55+.31*Math.sin(t*.53),pitch=.21+.06*Math.sin(t*.37),ca=Math.cos(yaw),sa=Math.sin(yaw);
+  const x=p.wx*ca+p.wz*sa,z=-p.wx*sa+p.wz*ca;
+  const cp=Math.cos(pitch),sp=Math.sin(pitch),y=p.wy*cp-z*sp,z2=p.wy*sp+z*cp;
+  const perspective=1/(1-.15*z2);
+  p.x=giftCX+x*giftScale*perspective;
+  p.y=giftCY-y*giftScale*perspective+3*Math.sin(t*.8);
+  const face=(p.nz*ca-p.nx*sa)*cp+p.ny*sp;
+  p.shade=.20+.8*Math.max(0,face);
+  p.depth=perspective;
 }
 function sampleText(el,step=3){
   const r=el.getBoundingClientRect(),style=getComputedStyle(el);
@@ -470,9 +509,8 @@ function giftResize(){
   gw=innerWidth;gh=innerHeight;gd=Math.min(devicePixelRatio||1,2.5);
   giftCanvas.width=Math.round(gw*gd);giftCanvas.height=Math.round(gh*gd);gc.setTransform(gd,0,0,gd,0,0);
   if(opened)return;
-  points=[];const r=giftIcon.getBoundingClientRect(),w=Math.min(r.width,180),h=Math.min(r.height,150);
-  sampleShape(r.left+(r.width-w)/2,r.top+(r.height-h)/2,w,h,paintGift,2);
-  ambient=Array.from({length:95},()=>[Math.random(),Math.random(),Math.random(),Math.random()*6.283]);
+  const r=giftIcon.getBoundingClientRect();giftCX=r.left+r.width*.5;giftCY=r.top+r.height*.58;giftScale=Math.min(r.width*.30,r.height*.47,124);
+  points=makeGift();ambient=Array.from({length:110},()=>[Math.random(),Math.random(),Math.random(),Math.random()*6.283]);
 }
 giftResize();window.addEventListener('resize',giftResize);
 function giftFrame(now){
@@ -481,14 +519,15 @@ function giftFrame(now){
   if(!opened){
     for(const [x,y,z,p] of ambient){
       const yy=((y+t*(.013+z*.044))%1)*gh;
-      dot(x*gw+Math.sin(t*.55+p)*10,yy,.35+z*1.35,'#e2efff',.14+z*.33);
+      dot(x*gw+Math.sin(t*.55+p)*10,yy,.3+z*.85,z>.84?'#ffe6bb':'#c8daea',.09+z*.31);
     }
   }
   const age=opened?(now-openingAt)/1000:0;
   if(opened && age>2.15){giftCanvas.style.display='none';return;}
   for(const p of points){
-    let x=p.x+Math.sin(t*1.2+p.phase)*.7,y=p.y+Math.cos(t*1.15+p.phase)*.7;
-    let rgb='rgb('+p.r+','+p.g+','+p.b+')',a=.74+.26*Math.sin(t*2+p.phase),r=p.size;
+    if(!opened&&p.model)projectGift(p,t);
+    let x=p.x+Math.sin(t*1.2+p.phase)*.27,y=p.y+Math.cos(t*1.15+p.phase)*.27;
+    let rgb='rgb('+p.r+','+p.g+','+p.b+')',a=(.67+.22*Math.sin(t*2+p.phase))*(p.shade??1),r=p.size*(p.depth??1);
     if(opened){
       const scatter=smooth(age/.38);
       const converge=smooth((age-.24)/1.31);
@@ -529,7 +568,8 @@ function startVocal(){
 ok.onclick=function(){
   if(opened)return;
   // Make visible text and buttons themselves turn into points, not just the icon.
-  sampleText(box.querySelector('h1'),2);sampleText(sub,2);sampleText(ok,3);sampleText(no,3);
+  const now=performance.now()/1000;for(const p of points)if(p.model)projectGift(p,now);
+  sampleText(box.querySelector('.eyebrow'),3);sampleText(box.querySelector('h1'),2);sampleText(sub,2);sampleText(ok,3);sampleText(no,3);
   opened=true;openingAt=performance.now();giftRoot=[innerWidth*.5,innerHeight*.73];
   card.inert=true;card.classList.add('opening');ok.disabled=true;no.disabled=true;
   canvas.style.display='block';hint.style.display='block';resize();
