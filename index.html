@@ -4,18 +4,22 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>圣诞礼物</title>
+<meta name="app-version" content="particle-gift-20261224">
 <style>
   *{margin:0;padding:0;box-sizing:border-box}
   html,body{height:100%;background:#04101f;overflow:hidden;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
   #gl{position:fixed;inset:0;width:100%;height:100%;display:none;touch-action:none}
-  #card{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 40%,#0a2a4a 0%,#04101f 70%);z-index:5}
-  .box{background:rgba(255,255,255,.96);border-radius:20px;padding:36px 32px 28px;text-align:center;width:min(84vw,340px);box-shadow:0 20px 60px rgba(0,0,0,.5)}
-  .box .icon{font-size:52px;line-height:1}
-  .box h1{font-size:20px;color:#1a1a2e;margin:16px 0 8px}
-  .box p{font-size:14px;color:#888;margin-bottom:24px}
+  #card{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 35%,#102c45 0%,#061323 64%,#030b16 100%);z-index:5}
+  #giftfx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:6;}
+  #card.opening{opacity:0;pointer-events:none;transition:opacity .32s ease-out}
+  .box{background:linear-gradient(145deg,rgba(21,50,71,.65),rgba(6,19,33,.45));border:1px solid rgba(136,194,226,.20);border-radius:26px;padding:25px 20px 29px;text-align:center;width:min(88vw,350px);box-shadow:0 20px 70px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.08)}
+  .box .icon{height:150px;position:relative;line-height:1}
+  .box h1{font-size:clamp(17px,5.2vw,20px);color:#e9f5ff;margin:17px 0 9px;letter-spacing:.04em;text-shadow:0 0 14px #8cbeee66}
+  .box p{font-size:13px;color:#a8bdce;margin-bottom:27px}
   .btns{display:flex;gap:12px;justify-content:center}
   button{border:none;border-radius:24px;padding:11px 34px;font-size:16px;cursor:pointer;transition:transform .2s}
-  #ok{background:#e8436b;color:#fff}#no{background:#eee;color:#999}
+  #ok{background:linear-gradient(135deg,#b42850,#f17283);color:#fff;box-shadow:0 5px 22px #e14c7142}#no{background:#162b3e;color:#a9bcce;border:1px solid #416077}
+  #card button{min-width:98px;min-height:44px;padding:11px 26px}
   .shake{animation:shake .4s}
   @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
   #title{position:fixed;top:3%;left:0;right:0;text-align:center;color:#eaf6ff;font-family:Georgia,"Times New Roman",serif;font-style:italic;font-size:clamp(30px,9vw,54px);letter-spacing:2px;text-shadow:0 0 24px rgba(120,200,255,.9);opacity:0;z-index:3;pointer-events:none}
@@ -29,13 +33,16 @@
 <div id="bless">愿你有雪可赏，有人可念<br>岁岁欢喜 · 年年平安</div>
 <div id="hint">滑动旋转 · 双指缩放 · 轻点放烟花</div>
 <div id="card"><div class="box" id="box">
-  <div class="icon">🎅</div>
+  <div class="icon" id="giftIcon" aria-hidden="true"></div>
   <h1>是否打开这份圣诞礼物？</h1>
   <p id="sub">一份专属的节日惊喜正在等待你</p>
   <div class="btns"><button id="ok">确定</button><button id="no">取消</button></div>
 </div></div>
-<audio id="music" preload="auto" loop></audio>
+<canvas id="giftfx" aria-hidden="true"></canvas>
+<audio id="prelude" preload="auto" loop playsinline></audio>
+<audio id="music" preload="auto" loop playsinline></audio>
 <script defer src="christmas-star.js"></script>
+<script defer src="christmas-prelude.js"></script>
 <script>
 "use strict";
 // seeded RNG so the tree is the same every visit
@@ -111,9 +118,9 @@ for(let k=0;k<SPIRAL;k++){
   if(k%4===0) push(Math.cos(a)*rad+(rnd()-0.5)*0.03,y+(rnd()-0.5)*0.04,Math.sin(a)*rad+(rnd()-0.5)*0.03,1,1,1,2.5+rnd()*3,2,u);
 }
 // snow: screen-space, phase packs speed; x/y in clip-ish coords handled in shader
-const SNOW=1500;
+const SNOW=1850;
 for(let k=0;k<SNOW;k++){
-  push(rnd()*2-1,rnd()*2-1,rnd(),1,1,1,1.2+rnd()*3.2,3,rnd()*6.28);
+  push(rnd()*2-1,rnd()*2-1,rnd(),1,1,1,1.0+rnd()*3.5,3,rnd()*6.28);
 }
 // ground glow
 for(let k=0;k<2600;k++){
@@ -127,10 +134,10 @@ function tip(i){
 }
 for(let i=0;i<10;i++){
   const a=tip(i),b=tip(i+1);
-  for(const side of [-1,1])for(let j=0;j<36;j++){
-    const rim=j<14,u=rim?j/14:rnd(),r=rim?1:Math.sqrt(rnd());
+  for(const side of [-1,1])for(let j=0;j<51;j++){
+    const rim=j<18,u=rim?j/18:rnd(),r=rim?1:Math.sqrt(rnd());
     const x=(a[0]*(1-u)+b[0]*u)*r,y=(a[1]*(1-u)+b[1]*u)*r;
-    const z=side*(.065+.32*(1-r));
+    const z=side*(.085+.44*(1-r));
     push(x,y,z,1,rim?.75:.43+.2*(i%2),rim?.25:.08,rim?3.3:2.3+rnd(),6,rnd()*6.283);
   }
 }
@@ -177,12 +184,12 @@ void main(){
     sz=size*(1.0+1.3*glow);
 
   }else if(kind<3.5){      // snow, screen space
-    float sp=0.03+pos.z*0.10;
+    float sp=0.027+pos.z*pos.z*0.16;
     float yy=fract(pos.y*0.5+0.5 - t*sp*0.5);
-    float xx=pos.x + 0.03*sin(t*0.6+phase) + (cy-0.5)*0.12*(0.3+pos.z);
+    float xx=fract((pos.x + (0.012+pos.z*0.045)*sin(t*(0.50+pos.z)+phase) + (cy-0.5)*0.12*(0.3+pos.z))*0.5+0.5)*2.0-1.0;
     gl_Position=vec4(xx, yy*2.0-1.0, 0.0, 1.0);
-    gl_PointSize=pixelScale*size*(0.7+pos.z)*(1.0+zoom*0.15);
-    vCol=vec3(0.92,0.96,1.0); vA=0.25+0.6*pos.z;
+    gl_PointSize=pixelScale*size*(0.62+1.24*pos.z)*(1.0+min(zoom,2.8)*0.12);
+    vCol=vec3(0.88,0.95,1.0); vA=0.18+0.58*pos.z;
     return;
   }else if(kind<4.5){      // ground
     alpha=on*(0.35+0.65*fract(phase*7.31));
@@ -192,7 +199,7 @@ void main(){
     p=vec3(0.0,0.962,0.0);
     if(kind<6.5){
       float a=-4.77;
-      p+=0.023*vec3(pos.x*cos(a)-pos.z*sin(a),pos.y,pos.x*sin(a)+pos.z*cos(a));
+      p+=0.026*vec3(pos.x*cos(a)-pos.z*sin(a),pos.y,pos.x*sin(a)+pos.z*cos(a));
     }
     vCol=col*1.52;
   }else{                   // burst
@@ -330,6 +337,10 @@ function frame(now){
   const cy=(.125+.805*lift)*(1-pull)+.50*pull;
   const orbit=-1.14+4.99*smooth(t/5.85)+.45*pull;
   const tilt=-.29*(1-lift)+.09*Math.sin(lift*Math.PI);
+  // Keep the incoming gift particles locked to the projected root of the tree.
+  const pitchNow=pitch+tilt,z0=-.48*Math.sin(pitchNow),yy=-.48*Math.cos(pitchNow)+.48;
+  const depth=1/(1+z0*.19), zoomNow=zoom*userZoom*(H>W?1:.62);
+  giftRoot=[W*.5,H*(.5-(yy-cy)*zoomNow*depth*.5)];
   // background gradient via clear color pulse
   const on=smooth((intro-6.85)*2);
   gl.clearColor(0.012+0.02*on,0.035+0.05*on,0.09+0.10*on,1);
@@ -381,24 +392,133 @@ function release(e){
 }
 for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,release);
 
-// ---- gift card ----
+// ---- gift card and continuous particle hand-off ----
 const card=document.getElementById('card'),box=document.getElementById('box'),
-      sub=document.getElementById('sub'),no=document.getElementById('no');
-let tries=0;
-document.getElementById('ok').onclick=function(){
-  card.style.display='none';
-  canvas.style.display='block';
-  hint.style.display='block';
-  resize();
-  const m=document.getElementById('music');
-  const play=()=>m.play().catch(()=>{canvas.addEventListener('pointerdown',()=>m.play().catch(()=>{}),{once:true});});
-  if(m.src)play();else m.addEventListener('loadedmetadata',play,{once:true});
-  requestAnimationFrame(frame);
+      sub=document.getElementById('sub'),no=document.getElementById('no'),
+      ok=document.getElementById('ok'),giftIcon=document.getElementById('giftIcon');
+const giftCanvas=document.getElementById('giftfx'),gc=giftCanvas.getContext('2d');
+let gw=0,gh=0,gd=1,points=[],ambient=[],giftRoot=[0,0],opened=false,openingAt=0,tries=0;
+const srcCanvas=document.createElement('canvas'),sc=srcCanvas.getContext('2d',{willReadFrequently:true});
+function dot(x,y,r,c,a){
+  if(a<=.01)return;
+  gc.globalAlpha=a;gc.fillStyle=c;gc.beginPath();gc.arc(x,y,r,0,Math.PI*2);gc.fill();
+}
+function sampleShape(x,y,w,h,paint,stride=3){
+  srcCanvas.width=Math.ceil(w);srcCanvas.height=Math.ceil(h);paint(sc,w,h);
+  const a=sc.getImageData(0,0,srcCanvas.width,srcCanvas.height).data;
+  for(let j=0;j<srcCanvas.height;j+=stride)for(let i=0;i<srcCanvas.width;i+=stride){
+    const k=(j*srcCanvas.width+i)*4;if(a[k+3]<90)continue;
+    points.push({x:x+i+(Math.random()-.5)*.7,y:y+j+(Math.random()-.5)*.7,
+      r:a[k],g:a[k+1],b:a[k+2],angle:Math.random()*6.283,v:.35+Math.random()*.65,
+      size:.7+Math.random()*.65,phase:Math.random()*6.283});
+  }
+}
+function paintGift(c,w,h){
+  c.save();c.translate(w/2,h/2);c.scale(w/172,h/146);
+  // Red box face, slightly darker right side, stepped lid, emerald ribbons and gold sparkle.
+  const path=(arr,fill)=>{c.fillStyle=fill;c.beginPath();arr.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill();};
+  path([[-53,-21],[0,-45],[60,-22],[60,41],[0,69],[-53,42]],'#bc365c');
+  path([[0,-1],[60,-22],[60,41],[0,69]],'#8d2246');
+  path([[-53,-21],[0,-45],[60,-22],[0,2]],'#f0617b');
+  path([[-60,-28],[0,-53],[65,-30],[65,-15],[0,11],[-60,-14]],'#e7506b');
+  path([[0,-3],[65,-30],[65,-15],[0,11]],'#a52a49');
+  path([[-7,4],[7,0],[7,65],[0,69],[-7,65]],'#36b98d');
+  path([[-60,-28],[-47,-34],[16,-10],[2,-4]],'#5ed7a0');
+  path([[-53,14],[0,37],[60,11],[60,21],[0,49],[-53,25]],'#41bf8a');
+  path([[0,-53],[10,-49],[-41,-25],[-52,-30]],'#89e6af');
+  c.lineWidth=8;c.strokeStyle='#ffd78d';c.lineCap='round';
+  c.beginPath();c.moveTo(0,-36);c.bezierCurveTo(-76,-40,-51,-83,-10,-48);c.moveTo(0,-36);c.bezierCurveTo(65,-42,47,-86,10,-49);c.stroke();
+  c.lineWidth=6;c.strokeStyle='#67df9d';c.beginPath();c.moveTo(0,-36);c.quadraticCurveTo(-12,-55,-33,-57);c.moveTo(0,-36);c.quadraticCurveTo(17,-57,35,-58);c.stroke();
+  c.fillStyle='#ffda8c';c.beginPath();c.arc(0,-36,6,0,Math.PI*2);c.fill();
+  c.restore();
+}
+function sampleText(el,step=3){
+  const r=el.getBoundingClientRect(),style=getComputedStyle(el);
+  if(!r.width||!r.height)return;
+  sampleShape(r.left,r.top,r.width,r.height,(c,w,h)=>{
+    c.font=style.fontWeight+' '+style.fontSize+' '+style.fontFamily;
+    c.textAlign='center';c.textBaseline='middle';c.fillStyle=style.color;
+    c.fillText(el.textContent.trim(),w/2,h/2,Math.max(5,w-2));
+  },step);
+}
+function giftResize(){
+  gw=innerWidth;gh=innerHeight;gd=Math.min(devicePixelRatio||1,2.5);
+  giftCanvas.width=Math.round(gw*gd);giftCanvas.height=Math.round(gh*gd);gc.setTransform(gd,0,0,gd,0,0);
+  if(opened)return;
+  points=[];const r=giftIcon.getBoundingClientRect(),w=Math.min(r.width,180),h=Math.min(r.height,150);
+  sampleShape(r.left+(r.width-w)/2,r.top+(r.height-h)/2,w,h,paintGift,2);
+  ambient=Array.from({length:95},()=>[Math.random(),Math.random(),Math.random(),Math.random()*6.283]);
+}
+giftResize();window.addEventListener('resize',giftResize);
+function giftFrame(now){
+  const t=now/1000;
+  gc.clearRect(0,0,gw,gh);
+  if(!opened){
+    for(const [x,y,z,p] of ambient){
+      const yy=((y+t*(.013+z*.044))%1)*gh;
+      dot(x*gw+Math.sin(t*.55+p)*10,yy,.35+z*1.35,'#e2efff',.14+z*.33);
+    }
+  }
+  const age=opened?(now-openingAt)/1000:0;
+  if(opened && age>2.15){giftCanvas.style.display='none';return;}
+  for(const p of points){
+    let x=p.x+Math.sin(t*1.2+p.phase)*.7,y=p.y+Math.cos(t*1.15+p.phase)*.7;
+    let rgb='rgb('+p.r+','+p.g+','+p.b+')',a=.74+.26*Math.sin(t*2+p.phase),r=p.size;
+    if(opened){
+      const scatter=smooth(age/.38);
+      const converge=smooth((age-.24)/1.31);
+      const angle=p.angle+converge*3.4;
+      x+=Math.cos(p.angle)*gw*.20*p.v*scatter;
+      y+=Math.sin(p.angle)*gh*.12*p.v*scatter;
+      const swirl=(1-converge)*Math.sin(converge*Math.PI);
+      const targetX=giftRoot[0]+Math.cos(angle)*gw*.24*swirl+(p.v-.68)*14;
+      const targetY=giftRoot[1]+Math.sin(angle)*gh*.09*swirl;
+      x=x*(1-converge)+targetX*converge;
+      y=y*(1-converge)+targetY*converge;
+      const tint=smooth((age-.22)/.75),mix=(a,b)=>Math.round(a+(b-a)*tint);
+      rgb='rgb('+mix(p.r,131)+','+mix(p.g,210)+','+mix(p.b,255)+')';
+      a=(.78+.22*Math.sin(p.phase+age*7))*(1-smooth((age-1.3)/.8));
+      r*=1+0.45*Math.sin(converge*Math.PI);
+    }
+    dot(x,y,r,rgb,a);
+  }
+  gc.globalAlpha=1;requestAnimationFrame(giftFrame);
+}
+requestAnimationFrame(giftFrame);
+
+// Original song excerpt starts at the vocal pickup. The prelude uses only the
+// intro from the owner's uploaded recording; it must never gate the animation.
+const prelude=document.getElementById('prelude'),music=document.getElementById('music');
+function playPrelude(){
+  if(opened)return;
+  prelude.play().then(()=>{if(opened)prelude.pause();}).catch(()=>{});
+}
+document.addEventListener("DOMContentLoaded",playPrelude,{once:true});
+function startVocal(){
+  prelude.pause();try{prelude.currentTime=0;}catch(_){}
+  const tryPlay=()=>{try{music.currentTime=0;}catch(_){} return music.play().catch(()=>{});};
+  tryPlay();
+  if(!music.src)music.addEventListener('loadedmetadata',tryPlay,{once:true});
+  canvas.addEventListener('pointerdown',()=>{if(music.paused)music.play().catch(()=>{});},{once:true});
+}
+ok.onclick=function(){
+  if(opened)return;
+  // Make visible text and buttons themselves turn into points, not just the icon.
+  sampleText(box.querySelector('h1'),2);sampleText(sub,2);sampleText(ok,3);sampleText(no,3);
+  opened=true;openingAt=performance.now();giftRoot=[innerWidth*.5,innerHeight*.73];
+  card.inert=true;card.classList.add('opening');ok.disabled=true;no.disabled=true;
+  canvas.style.display='block';hint.style.display='block';resize();
+  start=openingAt;requestAnimationFrame(frame);
+  startVocal();
+  setTimeout(()=>{card.style.display='none';},350);
 };
 no.onclick=function(){
+  if(opened)return;
   tries++;box.classList.remove('shake');void box.offsetWidth;box.classList.add('shake');
   sub.textContent='再想想嘛，惊喜真的在等你';
   no.style.transform='scale('+Math.max(.55,1-tries*.15)+')';
+  // Reposition the present to follow the moving dialog after shake.
+  setTimeout(()=>{if(!opened)giftResize();},420);
 };
 </script>
 </body>
