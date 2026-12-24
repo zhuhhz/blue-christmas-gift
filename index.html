@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>圣诞礼物</title>
-<meta name="app-version" content="particle-gift-20261224">
+<meta name="app-version" content="volumetric-star-20261224">
 <style>
   *{margin:0;padding:0;box-sizing:border-box}
   html,body{height:100%;background:#04101f;overflow:hidden;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
@@ -127,18 +127,33 @@ for(let k=0;k<2600;k++){
   const a=rnd()*Math.PI*2, rr=Math.sqrt(rnd())*0.34;
   push(Math.cos(a)*rr,-0.015+rnd()*0.02,Math.sin(a)*rr*0.55,0.35,0.75,1.0,1.5+rnd()*3,4,rnd()*6.28);
 }
-// Raised front and back facets with a narrow rim.
+// A true extruded five-point star mesh sampled into gold particles.
+// The convex center ridges, front/back facets, rims and ten side walls
+// are all populated in XYZ; the edge stays visible as the star spins.
 function tip(i){
   const a=i*Math.PI/5,r=i%2?.395:1;
   return [Math.sin(a)*r,Math.cos(a)*r];
 }
 for(let i=0;i<10;i++){
   const a=tip(i),b=tip(i+1);
-  for(const side of [-1,1])for(let j=0;j<51;j++){
-    const rim=j<18,u=rim?j/18:rnd(),r=rim?1:Math.sqrt(rnd());
-    const x=(a[0]*(1-u)+b[0]*u)*r,y=(a[1]*(1-u)+b[1]*u)*r;
-    const z=side*(.085+.44*(1-r));
-    push(x,y,z,1,rim?.75:.43+.2*(i%2),rim?.25:.08,rim?3.3:2.3+rnd(),6,rnd()*6.283);
+  for(const side of [-1,1]){
+    for(let j=0;j<68;j++){
+      const u=rnd(),r=Math.sqrt(rnd());
+      const x=(a[0]*(1-u)+b[0]*u)*r,y=(a[1]*(1-u)+b[1]*u)*r;
+      // Beveled solid face: raised center, real slab thickness at the contour.
+      const z=side*(.25+.34*(1-r));
+      const bright=.75+.22*(i%2)+.06*rnd();
+      push(x,y,z,bright,.47+.24*(i%2),.08+.08*rnd(),1.7+rnd()*1.05,6,rnd()*6.283);
+    }
+    for(let j=0;j<22;j++){
+      const u=j/22;
+      push(a[0]*(1-u)+b[0]*u,a[1]*(1-u)+b[1]*u,.25*side,1,.78,.24,2.1+rnd()*.7,6,rnd()*6.283);
+    }
+  }
+  // The side wall is an actual rectangle from back rim to front rim.
+  for(let j=0;j<57;j++){
+    const u=rnd(),z=(rnd()-.5)*.50;
+    push(a[0]*(1-u)+b[0]*u,a[1]*(1-u)+b[1]*u,z,.92,.47+.1*rnd(),.07,1.75+rnd()*.7,6,rnd()*6.283);
   }
 }
 for(let j=0;j<190;j++)push(0,0,rnd(),1,.67,.2,2+3*rnd(),7,j*2.39996);
@@ -162,6 +177,8 @@ void main(){
   float intro=t*1.2;
   float h=sat(intro/7.0);
   float on=smooth1((intro-6.85)*2.0);
+  // Independent Y-axis revolution continues after the initial hero shot.
+  float starAngle=-4.77+0.24*smoothstep(5.68,6.15,t)+0.68*max(0.0,t-6.15);
   vec3 p=pos; float alpha=1.0; float sz=size;
   if(kind<0.5){            // tree
     float reveal=smooth1((p.y*0.95-(1.0-h)*1.05)/0.22+0.5);
@@ -198,10 +215,12 @@ void main(){
     // Orient the star toward the opening shot, then rotate with the tree.
     p=vec3(0.0,0.962,0.0);
     if(kind<6.5){
-      float a=-4.77;
-      p+=0.026*vec3(pos.x*cos(a)-pos.z*sin(a),pos.y,pos.x*sin(a)+pos.z*cos(a));
+      float tiltStar=.15*sin(t*.45);
+      vec3 v=vec3(pos.x,pos.y*cos(tiltStar)-pos.z*sin(tiltStar),pos.y*sin(tiltStar)+pos.z*cos(tiltStar));
+      float a=starAngle;
+      p+=0.032*vec3(v.x*cos(a)-v.z*sin(a),v.y,v.x*sin(a)+v.z*cos(a));
     }
-    vCol=col*1.52;
+    vCol=col*1.24;
   }else{                   // burst
     float age=t-pos.z;
     float lag=kind-5.0;
@@ -237,7 +256,13 @@ void main(){
     vec2 q=dir*scatter*(.042+.16*seedZ);
     float twinkle=.73+.27*sin(phase*13.0+t*(2.0+pos.z*3.0));
     alpha=smoothstep(4.38,4.96,t)*twinkle*(1.13+.60*flash);
-    if(kind<6.5) alpha*=0.35+0.65*smoothstep(-.32,.32,-sign(pos.z)*cos(rot-4.77)*cp);
+    if(kind<6.5){
+      float facing=cos(rot+starAngle)*cp;
+      float front=smoothstep(-.25,.25,-sign(pos.z)*facing);
+      float sideWall=1.0-smoothstep(.19,.255,abs(pos.z));
+      float shade=mix(.17+.83*front,.38+.62*(1.0-abs(facing)),sideWall);
+      alpha*=shade;
+    }
     if(kind>6.5){
       float age=sat((t-5.86)/1.05);
       q=vec2(cos(phase),sin(phase))*(.018+(.04+.14*pos.z)*(1.0-(1.0-age)*(1.0-age)));
@@ -252,7 +277,7 @@ void main(){
   float diameter=sz*scale*1.6;
   if(kind<0.5) diameter=clamp(sz*sqrt(scale)*1.17,2.3,6.5);
   else if(kind<1.5) diameter=min(20.0,sz*sqrt(scale)*1.32);
-  else if(mode>5.5) diameter=sz*sqrt(scale/1.55)*1.16;
+  else if(mode>5.5) diameter=sz*sqrt(scale/1.55)*1.05;
   else if(mode<2.5) {diameter=min(9.0,diameter*0.79);alpha*=0.77+0.85*(1.0-on);}
   else if(kind>3.5) diameter*=0.68;
   gl_PointSize=max(1.5,pixelScale*diameter);
