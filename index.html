@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>圣诞礼物</title>
-<meta name="app-version" content="gift-lights-prelude-20261224">
+<meta name="app-version" content="native-audio-gift-20261224">
 <style>
   *{margin:0;padding:0;box-sizing:border-box}
   html,body{height:100%;background:#04101f;overflow:hidden;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
@@ -28,6 +28,8 @@
   #title{position:fixed;top:3%;left:0;right:0;text-align:center;color:#eaf6ff;font-family:Georgia,"Times New Roman",serif;font-style:italic;font-size:clamp(30px,9vw,54px);letter-spacing:2px;text-shadow:0 0 24px rgba(120,200,255,.9);opacity:0;z-index:3;pointer-events:none}
   #bless{position:fixed;bottom:4.5%;background:linear-gradient(transparent,rgba(4,16,31,.8) 38%,rgba(4,16,31,.9));padding-top:14px;left:0;right:0;text-align:center;color:#eaf6ff;font-size:clamp(14px,4.1vw,20px);line-height:1.5;letter-spacing:3px;text-shadow:0 0 16px rgba(120,200,255,.8);opacity:0;z-index:3;pointer-events:none}
   #hint{position:fixed;bottom:1.2%;left:0;right:0;text-align:center;color:rgba(220,240,255,.55);font-size:12px;z-index:3;display:none;pointer-events:none}
+  #sound{position:fixed;right:16px;top:max(15px,env(safe-area-inset-top));z-index:9;color:#f0d9ac;background:rgba(6,16,28,.84);border:1px solid rgba(222,191,134,.52);font-size:13px;padding:9px 13px;min-height:40px;border-radius:18px;box-shadow:0 2px 16px rgba(0,0,0,.22)}
+  #sound[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -43,10 +45,9 @@
   <div class="btns"><button id="ok">确定</button><button id="no">取消</button></div>
 </div></div>
 <canvas id="giftfx" aria-hidden="true"></canvas>
-<audio id="prelude" preload="auto" loop playsinline></audio>
-<audio id="music" preload="auto" loop playsinline></audio>
-<script defer src="christmas-prelude.js" onload="playPrelude()"></script>
-<script defer src="christmas-star.js"></script>
+<button id="sound" hidden aria-label="开启声音">开启声音 ♪</button>
+<audio id="prelude" preload="auto" src="christmas-prelude.m4a" loop playsinline webkit-playsinline></audio>
+<audio id="music" preload="auto" src="christmas-vocal.m4a" loop playsinline webkit-playsinline></audio>
 <script>
 "use strict";
 // seeded RNG so the tree is the same every visit
@@ -633,26 +634,46 @@ function giftFrame(now){
 }
 requestAnimationFrame(giftFrame);
 
-// Original song excerpt starts at the vocal pickup. The prelude uses only the
-// intro from the owner's uploaded recording; it must never gate the animation.
-const prelude=document.getElementById('prelude'),music=document.getElementById('music');
-let preludePending=false;
+// Direct AAC/M4A URLs use native media loading instead of multi-megabyte
+// base64/data URI scripts. The source audio bytes are the owner's exact prior cuts.
+const prelude=document.getElementById('prelude'),music=document.getElementById('music'),sound=document.getElementById('sound');
+let preludePending=false,vocalStarted=false,vocalPending=false;
 function playPrelude(){
   if(opened||preludePending||!prelude.src||!prelude.paused)return;
   preludePending=true;
-  // The audio excerpt already contains a baked-in fade, even on iOS.
-  prelude.play().then(()=>{if(opened)prelude.pause();}).catch(()=>{/* keep waiting silently for confirmation */}).finally(()=>{preludePending=false;});
+  prelude.muted=false;
+  try{
+    Promise.resolve(prelude.play()).then(()=>{if(opened)prelude.pause();}).catch(()=>{}).finally(()=>{preludePending=false;});
+  }catch(_){preludePending=false;}
 }
-// Start on the small prelude script’s load, not the larger vocal script.
-// A bridge-ready event is just another normal playback attempt; never delay the animation.
+// Attempt the already-faded intro immediately. If the platform blocks it,
+// the confirmation still starts both visuals and vocal audio directly.
+playPrelude();
 document.addEventListener("DOMContentLoaded",playPrelude,{once:true});
 document.addEventListener("WeixinJSBridgeReady",playPrelude,{once:true});
+function revealSound(){if(opened&&music.paused)sound.hidden=false;}
+function startMusic(){
+  if(!opened||!music.paused||vocalPending)return;
+  music.muted=false;try{music.volume=1;}catch(_){}
+  if(!vocalStarted)try{music.currentTime=0;}catch(_){}
+  vocalPending=true;
+  try{
+    Promise.resolve(music.play()).then(()=>{
+      if(!music.paused){vocalStarted=true;sound.hidden=true;}
+    }).catch(()=>{
+      sound.hidden=false;
+    }).finally(()=>{vocalPending=false;});
+  }catch(_){vocalPending=false;sound.hidden=false;}
+}
+music.addEventListener('playing',()=>{vocalPending=false;vocalStarted=true;sound.hidden=true;});
+music.addEventListener('error',()=>{vocalPending=false;if(opened)sound.hidden=false;});
+music.addEventListener('loadedmetadata',()=>{if(opened&&music.paused&&!vocalPending)startMusic();});
+sound.addEventListener('click',()=>{vocalPending=false;if(music.error)music.load();startMusic();});
 function startVocal(){
   prelude.pause();try{prelude.currentTime=0;}catch(_){}
-  const tryPlay=()=>{try{music.currentTime=0;}catch(_){} return music.play().catch(()=>{});};
-  tryPlay();
-  if(!music.src)music.addEventListener('loadedmetadata',tryPlay,{once:true});
-  canvas.addEventListener('pointerdown',()=>{if(music.paused)music.play().catch(()=>{});},{once:true});
+  startMusic(); // synchronous within the confirmation gesture; never awaited
+  setTimeout(()=>{if(opened&&(music.paused||music.readyState<2))sound.hidden=false;},1800);
+  canvas.addEventListener('pointerdown',()=>{if(music.paused){vocalPending=false;startMusic();}},{once:true});
 }
 ok.onclick=function(){
   if(opened)return;
