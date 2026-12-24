@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>圣诞礼物</title>
-<meta name="app-version" content="layered-snow-star-ribbon-20261224">
+<meta name="app-version" content="cinematic-gift-foreground-snow-20261224">
 <style>
   *{margin:0;padding:0;box-sizing:border-box}
   html,body{height:100%;background:#04101f;overflow:hidden;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
@@ -126,7 +126,8 @@ for(let k=0;k<SPIRAL;k++){
 const snowLayers=[
   {count:1150,z0:.06,z1:.30,size0:1.05,size1:1.7},
   {count:530,z0:.40,z1:.70,size0:2.2,size1:3.7},
-  {count:120,z0:.82,z1:1.0,size0:4.6,size1:8.0}
+  {count:120,z0:.82,z1:1.0,size0:4.6,size1:8.0},
+  {count:36,z0:1.24,z1:1.56,size0:13.0,size1:25.0}
 ];
 for(const l of snowLayers)for(let k=0;k<l.count;k++){
   const x=rnd()*2-1,y=rnd()*2-1,z=l.z0+(l.z1-l.z0)*rnd();
@@ -212,15 +213,17 @@ void main(){
 
   }else if(kind<3.5){      // layered near / middle / far snow
     float z=pos.z;
+    float foreground=smoothstep(1.05,1.5,z);
     float sp=0.018+0.175*z*z;
-    float breeze=sin(t*(0.33+0.44*z)+phase)*(.007+.052*z*z);
+    float breeze=sin(t*(0.33+0.44*z)+phase)*(.007+.052*z*z+.025*foreground);
     float xx=fract((pos.x+breeze+t*.012*z+(cy-0.5)*.13*z)*.5+.5)*2.0-1.0;
     float yy=fract(pos.y*.5+.5-t*sp*.5);
     gl_Position=vec4(xx,yy*2.0-1.0,0.0,1.0);
-    gl_PointSize=max(1.0,pixelScale*size*(.72+.78*z)*(1.0+min(zoom,2.0)*.08));
-    mode=3.0+.38*z;
+    gl_PointSize=clamp(pixelScale*size*(.72+.78*z)*(1.0+min(zoom,2.0)*.08),1.0,pixelScale*38.0);
+    // Preserve the snow fragment branch even for very near bokeh flakes.
+    mode=3.0+.38*min(z,1.0);
     vCol=mix(vec3(.53,.70,.86),vec3(.94,.97,1.0),smoothstep(.15,.90,z));
-    vA=(.22+.54*z)*(.82+.18*sin(phase+t*(.6+z)));
+    vA=mix(.22+.54*min(z,1.0),.28+.16*(1.0-foreground),foreground)*(.82+.18*sin(phase+t*(.6+z)));
     return;
   }else if(kind<4.5){      // ground
     alpha=on*(0.35+0.65*fract(phase*7.31));
@@ -464,21 +467,22 @@ function makeGift(){
   const out=[];
   const push3=(wx,wy,wz,rgb,n=[0,0,1],size=.8)=>{
     out.push({wx,wy,wz,nx:n[0],ny:n[1],nz:n[2],x:0,y:0,
-      r:rgb[0],g:rgb[1],b:rgb[2],size,
+      r:rgb[0],g:rgb[1],b:rgb[2],color:'rgb('+rgb.join(',')+')',size,
       angle:Math.random()*6.283,v:.36+Math.random()*.64,phase:Math.random()*6.283,model:true,shade:1});
   };
-  const hue=(ribbon,edge,lid)=>edge?[249,215,160]:ribbon?[128,217,191]:lid?[205,92,118]:[174,74,104];
+  const hue=(ribbon,edge,lid)=>edge?[249,220,168]:ribbon?[142,228,199]:lid?[211,101,132]:[180,77,111];
   // Sample a real cuboid and lid in 3D, with fine translucent particle surfaces.
   for(const def of [{w:.69,d:.57,lo:-.64,hi:.36,lid:false},{w:.75,d:.63,lo:.36,hi:.56,lid:true}]){
     const {w,d,lo,hi,lid}=def;
     for(const side of [-1,1]){
-      for(let a=0;a<=23;a++)for(let b=0;b<=Math.max(4,Math.round((hi-lo)*17));b++){
-        const v=b/Math.max(4,Math.round((hi-lo)*17)),y=lo+v*(hi-lo),u=a/23;
-        const edge=(a===0||a===23||b===0||v===1),jitter=edge?0:(Math.random()-.5)*.032;
-        const x=w*(2*u-1)+jitter,z=d*(2*u-1)+jitter;
-        const dotSize=edge?1.12:.67+Math.random()*.3;
-        push3(x,y+jitter,side*d,hue(Math.abs(x)<.13,edge,lid),[0,0,side],dotSize);
-        push3(side*w,y+jitter,z,hue(Math.abs(z)<.13,edge,lid),[side,0,0],dotSize);
+      for(let a=0;a<=29;a++)for(let b=0;b<=Math.max(4,Math.round((hi-lo)*20));b++){
+        const v=b/Math.max(4,Math.round((hi-lo)*20)),y=lo+v*(hi-lo),u=a/29;
+        const edge=(a===0||a===29||b===0||v===1),jitter=edge?0:(Math.random()-.5)*.044;
+        const x=w*(2*u-1)+jitter,z=d*(2*u-1)-jitter;
+        const ribbonX=Math.abs(x)<.14,ribbonZ=Math.abs(z)<.14;
+        const dotSize=edge?1.05:.62+Math.random()*.37;
+        push3(x,y+jitter,side*d,hue(ribbonX,edge,lid),[0,0,side],dotSize+(ribbonX?.16:0));
+        push3(side*w,y-jitter,z,hue(ribbonZ,edge,lid),[side,0,0],dotSize+(ribbonZ?.16:0));
       }
       for(let a=0;a<=23;a++)for(let b=0;b<=20;b++){
         const x=w*(2*a/23-1),z=d*(2*b/20-1),edge=a===0||a===23||b===0||b===20;
@@ -486,6 +490,17 @@ function makeGift(){
         push3(x+(edge?0:(Math.random()-.5)*.028),side>0?hi:lo,z+(edge?0:(Math.random()-.5)*.028),hue(Math.abs(x)<.13||Math.abs(z)<.13,edge,lid),[0,side,0],edge?1.08:.65+Math.random()*.25);
       }
     }
+  }
+  // Micro-particle gilding traces both edges of the green satin ribbons.
+  for(const side of [-1,1])for(const edge of [-1,1])for(let k=0;k<65;k++){
+    const y=-.64+1.18*k/64,depth=y>.36?.638:.578,width=y>.36?.758:.698;
+    push3(edge*.145,y,side*depth,[247,215,160],[0,0,side],.78);
+    push3(side*width,y,edge*.145,[232,200,143],[side,0,0],.74);
+  }
+  for(const edge of [-1,1])for(let k=0;k<54;k++){
+    const u=k/53*2-1;
+    push3(edge*.145,.568,.63*u,[250,223,178],[0,1,0],.7);
+    push3(.75*u,.568,edge*.145,[250,223,178],[0,1,0],.7);
   }
   // Fine parallel piping underneath the lid, like a premium gift box.
   for(const side of [-1,1])for(let k=0;k<72;k++){
@@ -498,19 +513,20 @@ function makeGift(){
   for(const side of [-1,1]){
     for(let i=0;i<=94;i++){
       const q=i/94;
-      const x=side*cubic(.015,.73,.69,.04,q);
-      const y=cubic(.63,1.05,.72,.63,q);
-      const z=cubic(.02,-.12,.27,.03,q);
+      const x=side*cubic(.015,.77,.70,.04,q);
+      const y=cubic(.64,1.10,.72,.64,q);
+      const z=cubic(.02,-.16,.34,.03,q);
       // Layers create an actual broad folded ribbon, not a 2D outline.
-      for(let k=0;k<4;k++){
-        const v=(k-1.5)/1.5,edge=Math.abs(v)>.95;
-        push3(x+side*v*.022,y+v*.048,z+v*.048,edge?[255,229,186]:[202,157,106],[0,.68,.72],edge?.92:.69);
+      for(let k=0;k<5;k++){
+        const v=(k-2)/2,edge=Math.abs(v)>.95;
+        const silk=0.8+0.2*Math.sin(q*Math.PI);
+        push3(x+side*v*.027,y+v*.079,z+v*.068,edge?[255,230,188]:[Math.round(222*silk),Math.round(179*silk),Math.round(126*silk)],[0,.68,.72],edge?.88:.74);
       }
     }
     for(let i=0;i<52;i++){
       const q=i/51;
-      const x=side*(.044+.30*q+.022*Math.sin(q*9)),y=.61-.23*q,z=.1+.53*q;
-      for(const edge of [-1,0,1])push3(x+edge*.037,y,z+edge*.014,edge?[246,210,161]:[172,142,95],[0,.48,.86],edge?.79:.6);
+      const x=side*(.044+.30*q+.034*Math.sin(q*7)),y=.63-.60*q,z=Math.min(.647,.12+.58*q);
+      for(const edge of [-1,0,1])push3(x+edge*.042,y,z+edge*.014,edge?[246,210,161]:[199,162,111],[0,.38,.92],edge?.8:.67);
     }
   }
   for(let j=0;j<90;j++){
@@ -520,7 +536,7 @@ function makeGift(){
   // A restrained orbit of tiny icy-gold dust, poised to stream down to the tree.
   for(let k=0;k<190;k++){
     const a=k*2.399963;const q=Math.random(),r=1.05+q*.45;
-    push3(r*Math.cos(a),-.08+.17*Math.sin(a*2)+(.5-q)*.18,r*Math.sin(a),q>.76?[237,209,158]:[98,158,206],[0,0,1],.42+q*.4);
+    push3(r*Math.cos(a),-.08+.17*Math.sin(a*2)+(.5-q)*.18,r*Math.sin(a),q>.76?[237,209,158]:[98,158,206],[0,0,1],.42+q*.4);out[out.length-1].orbit=true;
   }
   return out;
 }
@@ -532,7 +548,7 @@ function projectGift(p,t){
   p.x=giftCX+x*giftScale*perspective;
   p.y=giftCY-y*giftScale*perspective+3*Math.sin(t*.8);
   const face=(p.nz*ca-p.nx*sa)*cp+p.ny*sp;
-  p.shade=.25+.75*Math.max(0,face);
+  p.shade=p.orbit?.55:.08+.92*smooth((face+.06)/.78);
   p.depth=perspective;
 }
 function sampleText(el,step=3){
@@ -548,8 +564,8 @@ function giftResize(){
   gw=innerWidth;gh=innerHeight;gd=Math.min(devicePixelRatio||1,2.5);
   giftCanvas.width=Math.round(gw*gd);giftCanvas.height=Math.round(gh*gd);gc.setTransform(gd,0,0,gd,0,0);
   if(opened)return;
-  const r=giftIcon.getBoundingClientRect();giftCX=r.left+r.width*.5;giftCY=r.top+r.height*.58;giftScale=Math.min(r.width*.32,r.height*.47,128);
-  points=makeGift();ambient=[];for(const [n,z0,z1] of [[92,.02,.30],[47,.40,.70],[13,.84,1]])for(let k=0;k<n;k++)ambient.push([Math.random(),Math.random(),z0+(z1-z0)*Math.random(),Math.random()*6.283]);
+  const r=giftIcon.getBoundingClientRect();giftCX=r.left+r.width*.5;giftCY=r.top+r.height*.58;giftScale=Math.min(r.width*.34,r.height*.48,132);
+  points=makeGift();ambient=[];for(const [n,z0,z1] of [[92,.02,.30],[47,.40,.70],[13,.84,1],[5,1.25,1.55]])for(let k=0;k<n;k++)ambient.push([Math.random(),Math.random(),z0+(z1-z0)*Math.random(),Math.random()*6.283]);
 }
 giftResize();window.addEventListener('resize',giftResize);
 function giftFrame(now){
@@ -558,7 +574,8 @@ function giftFrame(now){
   if(!opened){
     for(const [x,y,z,p] of ambient){
       const yy=((y+t*(.011+z*z*.095))%1)*gh;
-      dot(x*gw+Math.sin(t*(.38+z*.34)+p)*(3+z*19),yy,.35+z*z*1.9,z>.84?'#f2f5ff':'#c8daea',.10+z*.27);
+      if(z>1.15){const x0=x*gw+Math.sin(t*.7+p)*28,rad=3+z*z*2.6;const gr=gc.createRadialGradient(x0,yy,0,x0,yy,rad);gr.addColorStop(0,"rgba(230,242,255,.32)");gr.addColorStop(1,"rgba(230,242,255,0)");gc.globalAlpha=1;gc.fillStyle=gr;gc.beginPath();gc.arc(x0,yy,rad,0,Math.PI*2);gc.fill();}
+      else dot(x*gw+Math.sin(t*(.38+z*.34)+p)*(3+z*19),yy,.35+z*z*1.9,z>.84?'#f2f5ff':'#c8daea',.10+z*.27);
     }
   }
   const age=opened?(now-openingAt)/1000:0;
@@ -566,7 +583,7 @@ function giftFrame(now){
   for(const p of points){
     if(!opened&&p.model)projectGift(p,t);
     let x=p.x+Math.sin(t*1.2+p.phase)*.27,y=p.y+Math.cos(t*1.15+p.phase)*.27;
-    let rgb='rgb('+p.r+','+p.g+','+p.b+')',a=(.78+.16*Math.sin(t*1.5+p.phase))*(p.shade??1),r=p.size*(p.depth??1);
+    let rgb=p.color||'rgb('+p.r+','+p.g+','+p.b+')',a=(.78+.16*Math.sin(t*1.5+p.phase))*(p.shade??1),r=p.size*(p.depth??1);
     if(opened){
       const scatter=smooth(age/.38);
       const converge=smooth((age-.24)/1.31);
