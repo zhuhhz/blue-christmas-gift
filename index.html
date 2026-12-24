@@ -24,7 +24,7 @@
 </style>
 </head>
 <body>
-<video id="v" src="gift.mp4" playsinline preload="auto" x5-video-player-type="h5" x5-playsinline webkit-playsinline></video>
+<video id="v" playsinline preload="auto" x5-video-player-type="h5" x5-playsinline webkit-playsinline></video>
 <div id="card">
   <div class="box" id="box">
     <div class="icon">🎅</div>
@@ -40,11 +40,47 @@
 <script>
   var v=document.getElementById('v'),card=document.getElementById('card'),box=document.getElementById('box'),
       sub=document.getElementById('sub'),no=document.getElementById('no'),replay=document.getElementById('replay'),tries=0;
-  document.getElementById('ok').onclick=function(){
+  var ok=document.getElementById('ok'), localURL='', direct=false;
+  function prepare(){
+    ok.disabled=true; ok.textContent='准备中…';
+    var req=new XMLHttpRequest();
+    req.open('GET','gift.mp4',true);
+    req.responseType='arraybuffer'; req.timeout=45000;
+    req.onprogress=function(e){
+      if(e.lengthComputable) ok.textContent='加载 '+Math.floor(e.loaded/e.total*100)+'%';
+    };
+    function fallback(){
+      direct=true; v.src='gift.mp4'; ok.disabled=false;
+      sub.textContent='预加载失败，可以尝试在线播放'; ok.textContent='在线播放';
+    }
+    req.onerror=req.ontimeout=fallback;
+    req.onload=function(){
+      if(req.status!==200 || !req.response || !req.response.byteLength) return fallback();
+      try{
+        localURL=URL.createObjectURL(new Blob([req.response],{type:'video/mp4'}));
+        v.src=localURL; ok.disabled=false; ok.textContent='确定';
+      } catch(e){fallback();}
+    };
+    req.send();
+  }
+  function failed(){
+    card.style.display=''; v.style.display='none'; ok.disabled=false;
+    if(!direct){
+      direct=true; v.removeAttribute('src');
+      sub.textContent='当前浏览器无法播放缓存视频'; ok.textContent='在线播放';
+    }else{
+      sub.textContent='播放失败，请重试或用浏览器打开'; ok.textContent='重试';
+    }
+  }
+  v.onerror=failed;
+  ok.onclick=function(){
+    if(direct) v.src='gift.mp4';
     card.style.display='none'; v.style.display='block';
-    v.muted=false; var p=v.play();
-    if(p&&p.catch)p.catch(function(){ v.muted=true; v.play(); });
+    v.muted=false; v.controls=true;
+    var p=v.play();
+    if(p&&p.catch)p.catch(function(e){if(e.name!=='AbortError')failed();});
   };
+  prepare();
   no.onclick=function(){
     tries++; box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake');
     sub.textContent='再想想嘛，惊喜真的在等你';
