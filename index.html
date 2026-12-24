@@ -120,17 +120,18 @@ for(let k=0;k<2600;k++){
   const a=rnd()*Math.PI*2, rr=Math.sqrt(rnd())*0.34;
   push(Math.cos(a)*rr,-0.015+rnd()*0.02,Math.sin(a)*rr*0.55,0.35,0.75,1.0,1.5+rnd()*3,4,rnd()*6.28);
 }
-// Gold dust along the ten edges and triangular facets of the topper.
+// Raised front and back facets with a narrow rim.
 function tip(i){
   const a=i*Math.PI/5,r=i%2?.395:1;
   return [Math.sin(a)*r,Math.cos(a)*r];
 }
 for(let i=0;i<10;i++){
   const a=tip(i),b=tip(i+1);
-  for(let j=0;j<65;j++){
-    const rim=j<23,u=rim?j/23:rnd(),r=rim?1:Math.sqrt(rnd());
+  for(const side of [-1,1])for(let j=0;j<36;j++){
+    const rim=j<14,u=rim?j/14:rnd(),r=rim?1:Math.sqrt(rnd());
     const x=(a[0]*(1-u)+b[0]*u)*r,y=(a[1]*(1-u)+b[1]*u)*r;
-    push(x,y,rnd(),1,rim?.73:.46+rnd()*.28,rim?.25:.09, rim?4.1:2.4+1.8*rnd(),6,rnd()*6.283);
+    const z=side*(.065+.32*(1-r));
+    push(x,y,z,1,rim?.75:.43+.2*(i%2),rim?.25:.08,rim?3.3:2.3+rnd(),6,rnd()*6.283);
   }
 }
 for(let j=0;j<190;j++)push(0,0,rnd(),1,.67,.2,2+3*rnd(),7,j*2.39996);
@@ -187,8 +188,12 @@ void main(){
     alpha=on*(0.35+0.65*fract(phase*7.31));
     vCol=col*on*(0.7+0.5*sin(t*4.0+phase*20.0));
   }else if(kind>5.5){
-    // Keep the star facing the viewer while its anchor follows the tree tip.
-    p=vec3(0.0,0.97,0.0);
+    // Orient the star toward the opening shot, then rotate with the tree.
+    p=vec3(0.0,0.962,0.0);
+    if(kind<6.5){
+      float a=-4.77;
+      p+=0.023*vec3(pos.x*cos(a)-pos.z*sin(a),pos.y,pos.x*sin(a)+pos.z*cos(a));
+    }
     vCol=col*1.52;
   }else{                   // burst
     float age=t-pos.z;
@@ -218,12 +223,14 @@ void main(){
   if(kind>5.5){
     float arrival=smoothstep(5.70,6.05,t);
     float flash=arrival*(1.0-smoothstep(6.05,6.5,t));
-    float scatter=1.0-smoothstep(4.47+pos.z*.48,5.68+pos.z*.28,t);
+    float seedZ=fract(phase*7.31);
+    float scatter=1.0-smoothstep(4.47+seedZ*.48,5.68+seedZ*.28,t);
     float angle=phase+scatter*3.7;
     vec2 dir=vec2(cos(angle),sin(angle));
-    vec2 q=pos.xy*.031*(1.0+.17*flash)+dir*scatter*(.042+.16*pos.z);
+    vec2 q=dir*scatter*(.042+.16*seedZ);
     float twinkle=.73+.27*sin(phase*13.0+t*(2.0+pos.z*3.0));
     alpha=smoothstep(4.38,4.96,t)*twinkle*(1.13+.60*flash);
+    if(kind<6.5) alpha*=0.35+0.65*smoothstep(-.32,.32,-sign(pos.z)*cos(rot-4.77)*cp);
     if(kind>6.5){
       float age=sat((t-5.86)/1.05);
       q=vec2(cos(phase),sin(phase))*(.018+(.04+.14*pos.z)*(1.0-(1.0-age)*(1.0-age)));
