@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>圣诞礼物</title>
-<meta name="app-version" content="native-audio-gift-20261224">
+<meta name="app-version" content="wechat-mp3-gesture-20261224">
 <style>
   *{margin:0;padding:0;box-sizing:border-box}
   html,body{height:100%;background:#04101f;overflow:hidden;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
@@ -30,6 +30,7 @@
   #hint{position:fixed;bottom:1.2%;left:0;right:0;text-align:center;color:rgba(220,240,255,.55);font-size:12px;z-index:3;display:none;pointer-events:none}
   #sound{position:fixed;right:16px;top:max(15px,env(safe-area-inset-top));z-index:9;color:#f0d9ac;background:rgba(6,16,28,.84);border:1px solid rgba(222,191,134,.52);font-size:13px;padding:9px 13px;min-height:40px;border-radius:18px;box-shadow:0 2px 16px rgba(0,0,0,.22)}
   #sound[hidden]{display:none!important}
+  #music.manual{display:block;position:fixed;right:12px;top:calc(max(15px,env(safe-area-inset-top)) + 49px);width:min(275px,90vw);height:40px;z-index:10;opacity:.95;}
 </style>
 </head>
 <body>
@@ -45,9 +46,9 @@
   <div class="btns"><button id="ok">确定</button><button id="no">取消</button></div>
 </div></div>
 <canvas id="giftfx" aria-hidden="true"></canvas>
-<button id="sound" hidden aria-label="开启声音">开启声音 ♪</button>
-<audio id="prelude" preload="auto" src="christmas-prelude.m4a" loop playsinline webkit-playsinline></audio>
-<audio id="music" preload="auto" src="christmas-vocal.m4a" loop playsinline webkit-playsinline></audio>
+<button id="sound" hidden aria-label="重试声音">声音 ♪</button>
+<audio id="prelude" preload="auto" src="christmas-prelude.mp3" loop playsinline webkit-playsinline></audio>
+<audio id="music" preload="auto" src="christmas-vocal.mp3" loop playsinline webkit-playsinline></audio>
 <script>
 "use strict";
 // seeded RNG so the tree is the same every visit
@@ -634,24 +635,28 @@ function giftFrame(now){
 }
 requestAnimationFrame(giftFrame);
 
-// Direct AAC/M4A URLs use native media loading instead of multi-megabyte
-// base64/data URI scripts. The source audio bytes are the owner's exact prior cuts.
+// MP3 is the widest mobile-compatible first choice. Use the unchanged M4A
+// cuts as an alternate on decode error or repeated manual retry.
 const prelude=document.getElementById('prelude'),music=document.getElementById('music'),sound=document.getElementById('sound');
-let preludePending=false,vocalStarted=false,vocalPending=false;
+let preludePending=false,preludeFallback=false,vocalStarted=false,vocalPending=false,vocalFallback=false,retryCount=0;
 function playPrelude(){
   if(opened||preludePending||!prelude.src||!prelude.paused)return;
-  preludePending=true;
-  prelude.muted=false;
+  preludePending=true;prelude.muted=false;
   try{
     Promise.resolve(prelude.play()).then(()=>{if(opened)prelude.pause();}).catch(()=>{}).finally(()=>{preludePending=false;});
   }catch(_){preludePending=false;}
 }
-// Attempt the already-faded intro immediately. If the platform blocks it,
-// the confirmation still starts both visuals and vocal audio directly.
+prelude.addEventListener('error',()=>{
+  if(opened||preludeFallback)return;
+  preludeFallback=true;preludePending=false;prelude.src='christmas-prelude.m4a';prelude.load();playPrelude();
+});
 playPrelude();
 document.addEventListener("DOMContentLoaded",playPrelude,{once:true});
 document.addEventListener("WeixinJSBridgeReady",playPrelude,{once:true});
-function revealSound(){if(opened&&music.paused)sound.hidden=false;}
+// Keep the sound control on the scene even if a WebView falsely reports play.
+function audioLabel(needsRetry=false){
+  if(opened){sound.hidden=false;sound.textContent=needsRetry?'开启声音 ♪':'声音 ♪';}
+}
 function startMusic(){
   if(!opened||!music.paused||vocalPending)return;
   music.muted=false;try{music.volume=1;}catch(_){}
@@ -659,34 +664,50 @@ function startMusic(){
   vocalPending=true;
   try{
     Promise.resolve(music.play()).then(()=>{
-      if(!music.paused){vocalStarted=true;sound.hidden=true;}
-    }).catch(()=>{
-      sound.hidden=false;
-    }).finally(()=>{vocalPending=false;});
-  }catch(_){vocalPending=false;sound.hidden=false;}
+      if(!music.paused){vocalStarted=true;audioLabel(false);}
+    }).catch(()=>{audioLabel(true);}).finally(()=>{vocalPending=false;});
+  }catch(_){vocalPending=false;audioLabel(true);}
 }
-music.addEventListener('playing',()=>{vocalPending=false;vocalStarted=true;sound.hidden=true;});
-music.addEventListener('error',()=>{vocalPending=false;if(opened)sound.hidden=false;});
+function switchVocal(){
+  music.pause();vocalPending=false;vocalStarted=false;vocalFallback=!vocalFallback;
+  music.src=vocalFallback?'christmas-vocal.m4a':'christmas-vocal.mp3';
+  music.load();
+}
+music.addEventListener('playing',()=>{vocalPending=false;vocalStarted=true;audioLabel(false);});
+music.addEventListener('error',()=>{
+  vocalPending=false;audioLabel(true);
+  if(!vocalFallback){switchVocal();if(opened)startMusic();}
+});
 music.addEventListener('loadedmetadata',()=>{if(opened&&music.paused&&!vocalPending)startMusic();});
-sound.addEventListener('click',()=>{vocalPending=false;if(music.error)music.load();startMusic();});
+// A user can show the native media controls and retry under a real tap gesture.
+sound.addEventListener('click',()=>{
+  if(!opened)return;
+  music.controls=true;music.classList.add('manual');
+  retryCount++;music.pause();vocalPending=false;
+  if(music.error||retryCount>1)switchVocal();
+  startMusic();
+});
 function startVocal(){
   prelude.pause();try{prelude.currentTime=0;}catch(_){}
-  startMusic(); // synchronous within the confirmation gesture; never awaited
-  setTimeout(()=>{if(opened&&(music.paused||music.readyState<2))sound.hidden=false;},1800);
+  audioLabel(false);
+  startMusic(); // directly within the tap gesture; never wait for decode or playback
+  setTimeout(()=>{if(opened&&(music.paused||music.readyState<2))audioLabel(true);},1800);
   canvas.addEventListener('pointerdown',()=>{if(music.paused){vocalPending=false;startMusic();}},{once:true});
 }
-ok.onclick=function(){
+function openGift(){
   if(opened)return;
-  // Make visible text and buttons themselves turn into points, not just the icon.
-  const now=performance.now()/1000;for(const p of points)if(p.model)projectGift(p,now);
-  sampleText(box.querySelector('.eyebrow'),3);sampleText(box.querySelector('h1'),2);sampleText(sub,2);sampleText(ok,3);sampleText(no,3);
+  // Unlock audio as the first action of a real touch/click before any canvas work.
   opened=true;openingAt=performance.now();giftRoot=[innerWidth*.5,innerHeight*.73];
+  startVocal();
+  const now=openingAt/1000;for(const p of points)if(p.model)projectGift(p,now);
+  sampleText(box.querySelector('.eyebrow'),3);sampleText(box.querySelector('h1'),2);sampleText(sub,2);sampleText(ok,3);sampleText(no,3);
   card.inert=true;card.classList.add('opening');ok.disabled=true;no.disabled=true;
   canvas.style.display='block';hint.style.display='block';resize();
   start=openingAt;requestAnimationFrame(frame);
-  startVocal();
   setTimeout(()=>{card.style.display='none';},350);
-};
+}
+ok.addEventListener('touchend',openGift,{passive:true});
+ok.onclick=openGift;
 no.onclick=function(){
   if(opened)return;
   tries++;box.classList.remove('shake');void box.offsetWidth;box.classList.add('shake');
