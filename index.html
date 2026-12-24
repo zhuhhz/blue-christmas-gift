@@ -18,9 +18,9 @@
   #ok{background:#e8436b;color:#fff}#no{background:#eee;color:#999}
   .shake{animation:shake .4s}
   @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
-  #title{position:fixed;top:5%;left:0;right:0;text-align:center;color:#eaf6ff;font-family:Georgia,"Times New Roman",serif;font-style:italic;font-size:clamp(30px,9vw,54px);letter-spacing:2px;text-shadow:0 0 24px rgba(120,200,255,.9);opacity:0;z-index:3;pointer-events:none}
-  #bless{position:fixed;bottom:9%;left:0;right:0;text-align:center;color:#eaf6ff;font-size:clamp(16px,4.6vw,22px);line-height:1.9;letter-spacing:3px;text-shadow:0 0 16px rgba(120,200,255,.8);opacity:0;z-index:3;pointer-events:none}
-  #hint{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;color:rgba(220,240,255,.55);font-size:12px;z-index:3;display:none;pointer-events:none}
+  #title{position:fixed;top:3%;left:0;right:0;text-align:center;color:#eaf6ff;font-family:Georgia,"Times New Roman",serif;font-style:italic;font-size:clamp(30px,9vw,54px);letter-spacing:2px;text-shadow:0 0 24px rgba(120,200,255,.9);opacity:0;z-index:3;pointer-events:none}
+  #bless{position:fixed;bottom:4.5%;background:linear-gradient(transparent,rgba(4,16,31,.8) 38%,rgba(4,16,31,.9));padding-top:14px;left:0;right:0;text-align:center;color:#eaf6ff;font-size:clamp(14px,4.1vw,20px);line-height:1.5;letter-spacing:3px;text-shadow:0 0 16px rgba(120,200,255,.8);opacity:0;z-index:3;pointer-events:none}
+  #hint{position:fixed;bottom:1.2%;left:0;right:0;text-align:center;color:rgba(220,240,255,.55);font-size:12px;z-index:3;display:none;pointer-events:none}
 </style>
 </head>
 <body>
@@ -34,7 +34,8 @@
   <p id="sub">一份专属的节日惊喜正在等待你</p>
   <div class="btns"><button id="ok">确定</button><button id="no">取消</button></div>
 </div></div>
-<audio id="music" src="audio.m4a" preload="auto" loop></audio>
+<audio id="music" preload="auto" loop></audio>
+<script defer src="christmas-star.js"></script>
 <script>
 "use strict";
 // seeded RNG so the tree is the same every visit
@@ -54,7 +55,7 @@ const LAYERS=26;
 for(let i=0;i<LAYERS;i++){
   const f=i/(LAYERS-1);                 // 0 bottom, 1 top
   const y=0.04+f*0.86;
-  const rad=0.46*(1-f)+0.03;
+  const rad=0.29*Math.pow(1-f,1.07)+0.019;
   const twigs=Math.round(26*(1-f)+8);
   for(let k=0;k<twigs;k++){
     const a=(k/twigs)*Math.PI*2+rnd()*0.35;
@@ -103,7 +104,7 @@ const SPIRAL=5200;
 for(let k=0;k<SPIRAL;k++){
   const u=k/SPIRAL;
   const a=u*Math.PI*2*5.2-0.4;
-  const rad=(0.50*(1-u)+0.02)*smooth((1-u)/0.035);
+  const rad=(0.316*Math.pow(1-u,1.07)+0.014)*smooth((1-u)/0.035);
   const y=0.02+u*0.92+0.03*smooth((u-0.965)/0.03);
   const front=0.5+0.5*Math.sin(a);
   push(Math.cos(a)*rad,y,Math.sin(a)*rad,0.75,0.92,1.0,2.2+2.6*front,2,u);
@@ -116,7 +117,7 @@ for(let k=0;k<SNOW;k++){
 }
 // ground glow
 for(let k=0;k<2600;k++){
-  const a=rnd()*Math.PI*2, rr=Math.sqrt(rnd())*0.52;
+  const a=rnd()*Math.PI*2, rr=Math.sqrt(rnd())*0.34;
   push(Math.cos(a)*rr,-0.015+rnd()*0.02,Math.sin(a)*rr*0.55,0.35,0.75,1.0,1.5+rnd()*3,4,rnd()*6.28);
 }
 // Four independent fireworks. Each spark has a short fading trail.
@@ -164,7 +165,7 @@ void main(){
       p=vec3(0.0,0.97,0.0);
       float pulse=(intro-7.12)/0.39;
       float pop=exp(-pulse*pulse);
-      sz=63.0+12.0*pop+1.6*sin(3.0*t);
+      sz=45.0+8.0*pop+1.0*sin(3.0*t);
       vCol=vec3(1.0);
       alpha=smooth1((intro-6.84)*3.8);
     }
@@ -187,7 +188,7 @@ void main(){
     float speed=0.20+0.28*fract(phase*12.73);
     vec2 offset=vec2(cos(phase),sin(phase))*speed*(1.0-exp(-2.5*a));
     offset.y-=0.18*a*a;
-    offset.x*=0.62/aspect;
+    offset.x*=1.0/aspect;
     gl_Position=vec4(pos.xy+offset,0.0,1.0);
     gl_PointSize=pixelScale*size*(0.55+life);
     vCol=col*(1.0+0.3*sin(phase*7.0+a*23.0));
@@ -201,8 +202,8 @@ void main(){
   float y0=p.y-0.48;
   float yy=y0*cp-z0*sp+0.48;
   float z=y0*sp+z0*cp;
-  float depth=1.0/(1.0+z*0.55);
-  float sx=x*zoom*depth/aspect;
+  float depth=1.0/(1.0+z*0.19);
+  float sx=x*zoom*depth*min(1.0,aspect/0.58)/aspect;
   float sy=(yy-cy)*zoom*depth;
   gl_Position=vec4(sx,sy,z*0.5,1.0);
   float scale=zoom*depth;
@@ -236,11 +237,11 @@ void main(){
     float sector=mod(theta+0.628319,1.256637)-0.628319;
     float angle=abs(sector);
     vec2 v=vec2(sin(angle),cos(angle))*r;
-    float edge=0.87-v.y-2.32*v.x;
+    float edge=0.87-v.y-2.06*v.x;
     float fill=smoothstep(-0.028,0.028,edge);
     vec3 facet=mix(vec3(1.0,0.58,0.12),vec3(1.0,0.92,0.52),smoothstep(-0.02,0.02,sector));
     facet=mix(facet,vec3(1.0,0.98,0.83),0.82*exp(-r*5.0));
-    vec3 halo=vec3(1.0,0.62,0.16)*0.36*exp(-4.3*r2)*(1.0-smoothstep(0.7,1.0,r));
+    vec3 halo=vec3(1.0,0.62,0.16)*0.22*exp(-5.2*r2)*(1.0-smoothstep(0.7,1.0,r));
     gl_FragColor=vec4((facet*fill+halo)*vA,1.0);
     return;
   }else{
@@ -300,14 +301,14 @@ function frame(now){
   tune(now);
   const t=(now-start)/1000, intro=t*1.2;
   if(!dragging){rot+=rotV;rotV+=(0.0016-rotV)*0.01;}
-  const zoom=1.55+0.22*(1-smooth(intro/3.7))+0.13*(1-smooth(intro/8.5));
-  const cy=0.38+0.14*smooth((intro-1.5)/6.5);
+  const zoom=1.61+0.22*(1-smooth(intro/3.7))+0.13*(1-smooth(intro/8.5));
+  const cy=0.38+0.12*smooth((intro-1.5)/6.5);
   // background gradient via clear color pulse
   const on=smooth((intro-6.85)*2);
   gl.clearColor(0.012+0.02*on,0.035+0.05*on,0.09+0.10*on,1);
   gl.clear(gl.COLOR_BUFFER_BIT);
   gl.uniform1f(U.t,t);
-  gl.uniform1f(U.aspect,(W/H)*0.62);
+  gl.uniform1f(U.aspect,W/H);
   gl.uniform1f(U.rot,rot);
   gl.uniform1f(U.zoom,zoom*userZoom*(H> W?1.0:0.62));
   gl.uniform1f(U.pitch,pitch);
@@ -363,7 +364,8 @@ document.getElementById('ok').onclick=function(){
   hint.style.display='block';
   resize();
   const m=document.getElementById('music');
-  m.play().catch(()=>{});
+  const play=()=>m.play().catch(()=>{canvas.addEventListener('pointerdown',()=>m.play().catch(()=>{}),{once:true});});
+  if(m.src)play();else m.addEventListener('loadedmetadata',play,{once:true});
   requestAnimationFrame(frame);
 };
 no.onclick=function(){
