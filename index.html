@@ -271,7 +271,7 @@ canvas.addEventListener('pointermove',e=>{
   }
   const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;
   rot+=dx*0.008;rotV=dx*0.0006;
-  pitch=clamp(pitch+dy*0.004,-0.35,0.75);
+  pitch=clamp(pitch-dy*0.004,-0.35,0.75);
 });
 canvas.addEventListener('pointerup',e=>{
   pointers.delete(e.pointerId);
